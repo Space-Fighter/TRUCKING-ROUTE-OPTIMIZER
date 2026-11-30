@@ -31,10 +31,11 @@ export default function App() {
 
       <main className="relative flex-1">
         <MapView result={result} />
-        <SearchCard initial={INITIAL} onPlan={handlePlan} loading={loading} error={error} />
       </main>
 
-      <SummaryPanel result={result} />
+      <SummaryPanel result={result}>
+        <SearchCard initial={INITIAL} onPlan={handlePlan} loading={loading} error={error} />
+      </SummaryPanel>
     </div>
   )
 }

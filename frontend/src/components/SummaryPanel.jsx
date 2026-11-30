@@ -45,11 +45,12 @@ function StopCard({ stop, index }) {
   )
 }
 
-export default function SummaryPanel({ result }) {
+export default function SummaryPanel({ result, children }) {
   if (!result) {
     return (
       <aside className="flex w-full flex-col gap-4 overflow-y-auto border-l border-slate-200 bg-canvas p-4 md:w-[340px]">
-        <div className="flex h-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-muted">
+        {children}
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-muted">
           <MapPinned className="h-7 w-7 text-slate-300" />
           Plan a trip to see the route summary and fuel stops here.
         </div>
@@ -61,6 +62,8 @@ export default function SummaryPanel({ result }) {
 
   return (
     <aside className="flex w-full flex-col gap-3 overflow-y-auto border-l border-slate-200 bg-canvas p-4 md:w-[340px]">
+      {children}
+
       <div className="grid grid-cols-1 gap-3">
         <StatCard
           icon={<Route className="h-5 w-5" />}
