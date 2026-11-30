@@ -1,0 +1,154 @@
+\documentclass[11pt]{article}
+\usepackage[paperwidth=13.333in, paperheight=7.5in, margin=0.6in]{geometry}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usetikzlibrary{arrows.meta,calc}
+
+\definecolor{routeline}{HTML}{3C3C3A}
+\definecolor{keepcol}{HTML}{0F6E56}
+\definecolor{keepdark}{HTML}{085041}
+\definecolor{dropcol}{HTML}{993C1D}
+\definecolor{dropfill}{HTML}{F0997B}
+\definecolor{edgecol}{HTML}{7F77DD}
+\definecolor{bestcol}{HTML}{D85A30}
+\definecolor{bestdark}{HTML}{712B13}
+
+\pagestyle{empty}
+\sffamily
+\setlength{\parindent}{0pt}
+
+% shared mile -> x(cm) conversion, used on every slide
+\def\routeoffset{1.2}
+\def\routescale{27}
+
+\newcommand{\slidetitle}[2]{%
+  \begin{center}
+  {\LARGE\bfseries #1}\\[6pt]
+  {\normalsize #2}
+  \end{center}
+  \vspace{14pt}
+}
+\newcommand{\slidecaption}[1]{%
+  \vfill
+  \noindent\large #1
+}
+
+\begin{document}
+
+% ---------------------------------------------------------------- SLIDE 1
+\slidetitle{Step 1 --- Draw the route}{One call to the routing API. Chicago (mile 0) to Denver (mile 1000).}
+\begin{center}
+\begin{tikzpicture}[yscale=1.6, xscale=1.0]
+  \draw[routeline, very thick] (0,0) .. controls (6,1.1) and (12,-0.9) .. (18,0.4)
+        .. controls (21,1.0) and (24,-0.4) .. (26.5,0.2);
+  \node[left, font=\large] at (0,0) {Chicago};
+  \node[right, font=\large] at (26.5,0.2) {Denver};
+\end{tikzpicture}
+\end{center}
+\slidecaption{This single line is the only thing the routing API gives you. Nothing about fuel stations yet.}
+\clearpage
+
+% ---------------------------------------------------------------- SLIDE 2
+\slidetitle{Step 2 --- Filter the stations}{Out of 8{,}151 stations, keep only the ones within 8 miles of the route.}
+\begin{center}
+\begin{tikzpicture}[yscale=1.6, xscale=1.0]
+  \draw[routeline, very thick] (0,0) .. controls (6,1.1) and (12,-0.9) .. (18,0.4)
+        .. controls (21,1.0) and (24,-0.4) .. (26.5,0.2);
+  \node[left, font=\large] at (0,0) {Chicago};
+  \node[right, font=\large] at (26.5,0.2) {Denver};
+
+  \foreach \m/\y/\ylab/\lbl in {150/-1.3/-1.65/A, 320/1.5/1.85/B, 620/-1.2/-1.55/C, 780/1.3/1.65/D, 950/-1.1/-1.45/E} {
+    \pgfmathsetmacro{\xpos}{\routeoffset+\m/1000*\routescale}
+    \fill[keepcol] (\xpos,\y) circle (3.2pt);
+    \node[font=\normalsize, keepdark] at (\xpos,\ylab) {\lbl\ (kept)};
+  }
+  \foreach \m/\y/\ylab/\lbl in {300/3.0/3.35/F, 680/-2.9/-3.25/G} {
+    \pgfmathsetmacro{\xpos}{\routeoffset+\m/1000*\routescale}
+    \fill[dropfill] (\xpos,\y) circle (3.2pt);
+    \node[font=\normalsize, dropcol] at (\xpos,\ylab) {\lbl\ (too far, dropped)};
+  }
+\end{tikzpicture}
+\end{center}
+\slidecaption{Stations A--E are close enough to the route to stay in consideration. F and G are too far off and are thrown away completely --- they never enter the graph at all.}
+\clearpage
+
+% ---------------------------------------------------------------- SLIDE 3
+\slidetitle{Step 3 --- Place each kept station in the trip}{Project each kept station onto the route to read its ``miles from Chicago.''}
+\begin{center}
+\begin{tikzpicture}[yscale=1.6, xscale=1.0]
+  \draw[routeline, very thick] (0,0) .. controls (6,1.1) and (12,-0.9) .. (18,0.4)
+        .. controls (21,1.0) and (24,-0.4) .. (26.5,0.2);
+  \node[left, font=\large] at (0,0) {Chicago};
+  \node[right, font=\large] at (26.5,0.2) {Denver};
+
+  \foreach \m/\y/\lbl in {150/-1.3/A, 320/1.5/B, 620/-1.2/C, 780/1.3/D, 950/-1.1/E} {
+    \pgfmathsetmacro{\xpos}{\routeoffset+\m/1000*\routescale}
+    \fill[keepcol] (\xpos,0) circle (1.6pt);
+    \draw[keepcol, dashed, thick] (\xpos,\y) -- (\xpos,0);
+    \fill[keepcol] (\xpos,\y) circle (3.2pt);
+    \node[font=\normalsize, keepdark] at (\xpos, \y*1.28) {\lbl: \m\,mi};
+  }
+\end{tikzpicture}
+\end{center}
+\slidecaption{Every kept station now has one number: how far into the trip it sits. A = 150\,mi, B = 320\,mi, C = 620\,mi, D = 780\,mi, E = 950\,mi.}
+\clearpage
+
+% ---------------------------------------------------------------- SLIDE 4
+\slidetitle{Step 4 --- Connect stations that are within reach}{Draw an edge between any two stations within 500 miles of each other.}
+\begin{center}
+\begin{tikzpicture}[yscale=1.0, xscale=1.0]
+  \def\stations{0/Start,150/A,320/B,620/C,780/D,950/E,1000/End}
+  \draw[routeline, very thick] (\routeoffset,0) -- (\routeoffset+\routescale,0);
+  \foreach \m/\lbl in \stations {
+    \pgfmathsetmacro{\xpos}{\routeoffset+\m/1000*\routescale}
+    \fill[keepcol] (\xpos,0) circle (3.2pt);
+    \node[below, font=\normalsize] at (\xpos,-0.35) {\lbl};
+    \node[above, font=\small] at (\xpos,0.25) {\m};
+  }
+  \foreach \ma/\mb/\bendamt in {0/150/22, 0/320/32, 150/320/20, 150/620/40, 320/620/24,
+                                320/780/44, 620/780/22, 620/950/36, 620/1000/48,
+                                780/950/20, 780/1000/30, 950/1000/18} {
+    \pgfmathsetmacro{\xa}{\routeoffset+\ma/1000*\routescale}
+    \pgfmathsetmacro{\xb}{\routeoffset+\mb/1000*\routescale}
+    \draw[edgecol, thick] (\xa,0) to[bend left=\bendamt] (\xb,0);
+  }
+\end{tikzpicture}
+\end{center}
+\slidecaption{Each curved line is a connection the truck could legally make without running out of range. Stations over 500 miles apart (like A and D, or B and E) get no direct edge at all.}
+\clearpage
+
+% ---------------------------------------------------------------- SLIDE 5
+\slidetitle{Step 5 --- Pick the cheapest path of stops}{Dijkstra searches this graph and picks the lowest-cost path from Start to End.}
+\begin{center}
+\begin{tikzpicture}[yscale=1.0, xscale=1.0]
+  \def\stations{0/Start,150/A,320/B,620/C,780/D,950/E,1000/End}
+  \draw[routeline, very thick] (\routeoffset,0) -- (\routeoffset+\routescale,0);
+  \foreach \m/\lbl in \stations {
+    \pgfmathsetmacro{\xpos}{\routeoffset+\m/1000*\routescale}
+    \fill[keepcol] (\xpos,0) circle (3.2pt);
+    \node[below, font=\normalsize] at (\xpos,-0.35) {\lbl};
+  }
+  \foreach \ma/\mb/\bendamt in {0/150/22, 150/320/20, 150/620/40, 320/780/44,
+                                620/950/36, 620/1000/48, 780/950/20, 950/1000/18} {
+    \pgfmathsetmacro{\xa}{\routeoffset+\ma/1000*\routescale}
+    \pgfmathsetmacro{\xb}{\routeoffset+\mb/1000*\routescale}
+    \draw[edgecol, thick, opacity=0.22] (\xa,0) to[bend left=\bendamt] (\xb,0);
+  }
+  \pgfmathsetmacro{\xS}{\routeoffset+0/1000*\routescale}
+  \pgfmathsetmacro{\xB}{\routeoffset+320/1000*\routescale}
+  \pgfmathsetmacro{\xC}{\routeoffset+620/1000*\routescale}
+  \pgfmathsetmacro{\xD}{\routeoffset+780/1000*\routescale}
+  \pgfmathsetmacro{\xEnd}{\routeoffset+1000/1000*\routescale}
+  \draw[bestcol, ultra thick] (\xS,0) to[bend left=32] (\xB,0);
+  \node[above, bestdark, font=\normalsize] at ({(\xS+\xB)/2},1.55) {\$38};
+  \draw[bestcol, ultra thick] (\xB,0) to[bend left=24] (\xC,0);
+  \node[above, bestdark, font=\normalsize] at ({(\xB+\xC)/2},1.1) {\$75};
+  \draw[bestcol, ultra thick] (\xC,0) to[bend left=22] (\xD,0);
+  \node[above, bestdark, font=\normalsize] at ({(\xC+\xD)/2},0.95) {\$40};
+  \draw[bestcol, ultra thick] (\xD,0) to[bend left=30] (\xEnd,0);
+  \node[above, bestdark, font=\normalsize] at ({(\xD+\xEnd)/2},1.25) {\$55};
+\end{tikzpicture}
+\end{center}
+\slidecaption{The highlighted path (Start $\to$ B $\to$ C $\to$ D $\to$ End, total \$208) is the cheapest full route Dijkstra found through the graph --- it skips A and E entirely because going through them would have cost more overall, even though they were valid, reachable stations.}
+
+\end{document}

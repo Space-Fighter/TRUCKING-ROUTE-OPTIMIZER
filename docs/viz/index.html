@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fuel Stop Planner — DP Stepper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#1b232c; --muted:#5b6673; --line:#dbe1e7;
+  --accent:#1f6f9a; --root:#1f6f9a; --danger:#c0392b; --good:#1d8a5a;
+  --code-bg:#f6f8fa;
+  --c1:#2a85b5; --c2:#1d8a5a; --c3:#c45a12; --c4:#8457c9; --c5:#c0392b; --c6:#5b6673;
+  --code-panel:#f6f8fa; --code-txt:#1f2933; --code-kw:#1f63b8; --code-num:#c45a12;
+  --code-cm:#7b8794; --code-ln:#8a96a3; --code-on:#fbefc4; --code-soft:#fdf7e1; --code-edge:#1f63b8;
+  --btn-sec-bg:#e3f0f7; --btn-sec-txt:#1f6f9a; --btn-pri-from:#2a85b5; --btn-pri-to:#1f6f9a; --btn-pri-txt:#ffffff;
+  --btn-hover:#1f6f9a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161b; --surface:#171f26; --ink:#e7edf2; --muted:#9aa7b3; --line:#28333c;
+    --accent:#5fb2dd; --root:#5fb2dd; --danger:#e0695c; --good:#4fc08d;
+    --code-bg:#17202a;
+    --c1:#5fb2dd; --c2:#4fc08d; --c3:#e6873e; --c4:#b69ae8; --c5:#e0695c; --c6:#9aa7b3;
+    --code-panel:#17202a; --code-txt:#e4eaf1; --code-kw:#73aaea; --code-num:#e6873e;
+    --code-cm:#7d8896; --code-ln:#5f6a76; --code-on:#3d3517; --code-soft:#241f12; --code-edge:#73aaea;
+    --btn-sec-bg:#1f3a4a; --btn-sec-txt:#a8dbf3; --btn-pri-from:#74c0e6; --btn-pri-to:#5fb2dd; --btn-pri-txt:#0c1418;
+    --btn-hover:#5fb2dd;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161b; --surface:#171f26; --ink:#e7edf2; --muted:#9aa7b3; --line:#28333c;
+  --accent:#5fb2dd; --root:#5fb2dd; --danger:#e0695c; --good:#4fc08d;
+  --code-bg:#17202a;
+  --c1:#5fb2dd; --c2:#4fc08d; --c3:#e6873e; --c4:#b69ae8; --c5:#e0695c; --c6:#9aa7b3;
+  --code-panel:#17202a; --code-txt:#e4eaf1; --code-kw:#73aaea; --code-num:#e6873e;
+  --code-cm:#7d8896; --code-ln:#5f6a76; --code-on:#3d3517; --code-soft:#241f12; --code-edge:#73aaea;
+  --btn-sec-bg:#1f3a4a; --btn-sec-txt:#a8dbf3; --btn-pri-from:#74c0e6; --btn-pri-to:#5fb2dd; --btn-pri-txt:#0c1418;
+  --btn-hover:#5fb2dd;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Schibsted Grotesk',system-ui,sans-serif;padding:20px max(16px, env(safe-area-inset-left)) 40px max(16px, env(safe-area-inset-right));}
+.wrap{max-width:1280px;margin:0 auto;}
+header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px;}
+h1{font-size:22px;margin:0 0 4px;font-weight:600;}
+.desc{color:var(--muted);font-size:14px;max-width:640px;}
+.hcontrols{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+select{font-family:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media (max-width:960px){.grid{grid-template-columns:1fr;}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:0 0 10px;font-weight:600;}
+.codepanel{padding:0;overflow:hidden;}
+.codehead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);}
+.codehead .tag{font-size:12px;background:var(--btn-sec-bg);color:var(--btn-sec-txt);padding:3px 8px;border-radius:6px;font-weight:500;}
+.codebody{background:var(--code-panel);padding:10px 0;overflow-x:auto;font-variant-ligatures:contextual;font-feature-settings:"calt" 1;}
+ol.code{list-style:none;margin:0;padding:0;counter-reset:ln;font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.65;}
+ol.code li{counter-increment:ln;display:flex;padding:1px 14px;white-space:pre;color:var(--code-txt);border-left:3px solid transparent;}
+ol.code li::before{content:counter(ln);color:var(--code-ln);width:26px;flex:0 0 26px;text-align:right;margin-right:12px;user-select:none;}
+ol.code li.on{background:var(--code-on);border-left-color:var(--code-edge);}
+ol.code li.soft{background:var(--code-soft);}
+.kw{color:var(--code-kw);} .num{color:var(--code-num);} .cm{color:var(--code-cm);font-style:italic;}
+.ctrlrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;}
+.stepcount{font-size:12px;color:var(--muted);font-weight:500;}
+.btns{display:flex;gap:8px;}
+button{font-family:inherit;font-size:13px;border:1px solid transparent;border-radius:8px;padding:7px 14px;font-weight:500;cursor:pointer;background:var(--btn-sec-bg);color:var(--btn-sec-txt);}
+button:hover{border-color:var(--btn-hover);}
+button.primary{background:linear-gradient(135deg,var(--btn-pri-from),var(--btn-pri-to));color:var(--btn-pri-txt);font-weight:600;}
+button:disabled{opacity:.45;cursor:default;}
+.progress{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin:8px 0 12px;}
+.progress>div{height:100%;background:var(--accent);transition:width .15s;}
+.phase{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:600;margin-bottom:6px;}
+.note{font-size:14px;line-height:1.5;margin-bottom:10px;min-height:42px;}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px;}
+.chip{font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 8px;}
+.chip b{color:var(--accent);}
+svg{display:block;max-width:100%;}
+.tbl{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:12.5px;}
+.tbl th,.tbl td{border:1px solid var(--line);padding:5px 8px;text-align:center;}
+.tbl th{background:var(--bg);font-weight:600;color:var(--muted);}
+.tbl td.hit{background:var(--code-on);font-weight:600;}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px;}
+.legend span{display:inline-flex;align-items:center;gap:5px;}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;}
+textarea{width:100%;font-family:'JetBrains Mono',monospace;font-size:12.5px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;min-height:90px;}
+.err{color:var(--danger);font-size:12.5px;margin-top:6px;}
+.result{font-family:'JetBrains Mono',monospace;font-size:13px;background:var(--bg);border-radius:8px;padding:10px;margin-top:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Fuel stop planner — forward DP</h1>
+      <div class="desc">Picks the cheapest sequence of fuel stops along a fixed route, respecting a max range per leg. Stations are sorted by distance along the route; one forward pass computes the minimum cost to reach each one.</div>
+    </div>
+    <div class="hcontrols">
+      <select id="exampleSel"></select>
+      <button id="themeBtn" title="Toggle theme">◐</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="panel codepanel">
+      <div class="codehead">
+        <strong style="font-size:13px;">Your code</strong>
+        <span class="tag">Python</span>
+      </div>
+      <div class="codebody"><ol class="code" id="codeList"></ol></div>
+    </div>
+
+    <div>
+      <div class="panel" style="margin-bottom:14px;">
+        <div class="ctrlrow">
+          <span class="stepcount" id="stepCount">Step 1 of 1</span>
+          <div class="btns">
+            <button id="restartBtn">Restart</button>
+            <button id="prevBtn">Previous</button>
+            <button id="nextBtn" class="primary">Next</button>
+          </div>
+        </div>
+        <div class="progress"><div id="progressFill" style="width:0%"></div></div>
+        <div class="phase" id="phaseLbl">SETUP</div>
+        <div class="note" id="noteLbl"></div>
+        <div class="chips" id="chipsRow"></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px;">
+        <h2>Route &amp; stations</h2>
+        <div id="routeSvgWrap"></div>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--muted)"></span>not yet reached</span>
+          <span><span class="dot" style="background:var(--accent)"></span>current</span>
+          <span><span class="dot" style="background:var(--good)"></span>chosen stop</span>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px;">
+        <h2>DP table — min cost to reach each station</h2>
+        <div style="overflow-x:auto;"><table class="tbl" id="dpTable"></table></div>
+      </div>
+
+      <div class="panel">
+        <h2>Custom input</h2>
+        <div id="customBox" style="display:none;">
+          <textarea id="customTa" placeholder='{"total_distance":1000,"start_range":500,"mpg":10,"stations":[["A",150,2,3.0],["B",320,4,2.8]]}'></textarea>
+          <div class="btns" style="margin-top:8px;"><button id="runCustomBtn" class="primary">Run</button></div>
+          <div class="err" id="customErr"></div>
+        </div>
+        <div id="resultBox" class="result" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PY_SOURCE = `def plan_fuel_stops(total_distance, start_range, mpg, stations):
+    # stations: list of (name, pos, offset, price), sorted by pos ascending
+    n = len(stations)
+    INF = float("inf")
+    cost = [INF] * n
+    prev = [-1] * n
+
+    for i in range(n):
+        name_i, pos_i, offset_i, price_i = stations[i]
+
+        if pos_i <= start_range:
+            cost[i] = 0.0
+
+        for j in range(i):
+            name_j, pos_j, offset_j, price_j = stations[j]
+            dist = pos_i - pos_j
+            if dist <= 500 and cost[j] < INF:
+                leg_miles = dist + 2 * offset_i
+                candidate = cost[j] + (leg_miles / mpg) * price_j
+                if candidate < cost[i]:
+                    cost[i] = candidate
+                    prev[i] = j
+
+    if total_distance <= start_range:
+        return [], 0.0
+
+    best_cost = INF
+    best_last = -1
+    for i in range(n):
+        name_i, pos_i, offset_i, price_i = stations[i]
+        remaining = total_distance - pos_i
+        if remaining <= 500 and cost[i] < INF:
+            candidate = cost[i] + (remaining / mpg) * price_i
+            if candidate < best_cost:
+                best_cost = candidate
+                best_last = i
+
+    if best_last == -1:
+        return None, None
+
+    path = []
+    cur = best_last
+    while cur != -1:
+        path.append(stations[cur][0])
+        cur = prev[cur]
+    path.reverse()
+    return path, best_cost`;
+
+const LINE_IDS = {
+  init:            "cost = [INF] * n",
+  unpack_i:        "name_i, pos_i, offset_i, price_i = stations[i]",
+  check_start:     'if pos_i <= start_range:',
+  set_zero_start:  "cost[i] = 0.0",
+  inner_loop:      "for j in range(i):",
+  unpack_j:        "name_j, pos_j, offset_j, price_j = stations[j]",
+  compute_dist:    "dist = pos_i - pos_j",
+  check_reachable: "if dist <= 500 and cost[j] < INF:",
+  compute_leg:     "leg_miles = dist + 2 * offset_i",
+  compute_cand:    "candidate = cost[j] + (leg_miles / mpg) * price_j",
+  update_best:     "if candidate < cost[i]:",
+  set_cost_prev:   "cost[i] = candidate",
+  check_trivial:   "if total_distance <= start_range:",
+  return_trivial:  "return [], 0.0",
+  connect_loop:    "for i in range(n):",
+  unpack_end_i:    "name_i, pos_i, offset_i, price_i = stations[i]",
+  compute_remain:  "remaining = total_distance - pos_i",
+  check_end_reach: "if remaining <= 500 and cost[i] < INF:",
+  compute_end_cand:"candidate = cost[i] + (remaining / mpg) * price_i",
+  update_best_end: "if candidate < best_cost:",
+  set_best_end:    "best_cost = candidate",
+  check_infeasible:"if best_last == -1:",
+  return_infeasible:"return None, None",
+  backtrack_loop:  "while cur != -1:",
+  append_path:     "path.append(stations[cur][0])",
+  move_prev:       "cur = prev[cur]",
+  reverse_path:    "path.reverse()",
+  return_final:    "return path, best_cost"
+};
+
+const KEYWORDS = ["def","return","if","elif","else","for","while","in","not","and","or","is","None","True","False","self","import","from","pass","break","continue","lambda"];
+const BUILTINS = ["len","range","int","str","abs","min","max","print","list","dict","set","sorted","enumerate","zip","float"];
+
+function highlightPy(line){
+  let s = line.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  s = s.replace(/(#.*$)/,'<span class="cm">$1</span>');
+  const kwPattern = new RegExp("\\\\b(" + KEYWORDS.concat(BUILTINS).join("|") + ")\\\\b","g");
+  s = s.replace(kwPattern, '<span class="kw">$1</span>');
+  s = s.replace(/\\b(\\d+\\.?\\d*)\\b/g, '<span class="num">$1</span>');
+  return s;
+}
+
+function buildLines(){
+  const raw = PY_SOURCE.split("\\n");
+  const idToLine = {};
+  const errors = [];
+  for (const [id, substr] of Object.entries(LINE_IDS)){
+    const matches = [];
+    raw.forEach((l,idx)=>{ if (l.includes(substr)) matches.push(idx); });
+    if (matches.length !== 1){
+      errors.push(id + " -> " + matches.length + " matches");
+      idToLine[id] = matches[0] ?? 0;
+    } else {
+      idToLine[id] = matches[0];
+    }
+  }
+  return {raw, idToLine, errors};
+}
+const CODE = buildLines();
+if (CODE.errors.length) console.warn("line id issues:", CODE.errors);
+
+function renderCode(onIds, softIds){
+  const onSet = new Set((onIds||[]).map(id=>CODE.idToLine[id]));
+  const softSet = new Set((softIds||[]).map(id=>CODE.idToLine[id]));
+  const html = CODE.raw.map((line, idx)=>{
+    const cls = onSet.has(idx) ? "on" : (softSet.has(idx) ? "soft" : "");
+    return '<li class="'+cls+'">'+highlightPy(line)+'</li>';
+  }).join("");
+  document.getElementById("codeList").innerHTML = html;
+}
+
+// ---------- simulate ----------
+function simulate(input){
+  const {total_distance, start_range, mpg, stations} = input;
+  const n = stations.length;
+  const INF = Infinity;
+  const cost = new Array(n).fill(INF);
+  const prev = new Array(n).fill(-1);
+  const snaps = [];
+
+  function snap(o){ snaps.push(Object.assign({costArr:cost.slice(), prevArr:prev.slice()}, o)); }
+
+  snap({phase:"SETUP", on:["init"], primary:null, note:"Initialize cost[i] = infinity for every station (unknown yet), prev[i] = -1 (no predecessor yet)."});
+
+  for (let i=0;i<n;i++){
+    const [name_i,pos_i,offset_i,price_i] = stations[i];
+    snap({phase:"STATION "+name_i, on:["unpack_i","check_start"], primary:i,
+      note:`Looking at station ${name_i} (mile ${pos_i}, ${offset_i}mi off-route, $${price_i.toFixed(2)}/gal). Is it reachable directly from start (pos ≤ start_range = ${start_range})?`});
+    if (pos_i <= start_range){
+      cost[i] = 0.0;
+      snap({phase:"STATION "+name_i, on:["set_zero_start"], primary:i,
+        note:`${name_i} is within the starting range — reachable with no stop needed. cost[${name_i}] = 0 (fuel already in the tank, not a purchase).`});
+    }
+    for (let j=0;j<i;j++){
+      const [name_j,pos_j,offset_j,price_j] = stations[j];
+      const dist = pos_i - pos_j;
+      snap({phase:"STATION "+name_i, on:["inner_loop","unpack_j","compute_dist","check_reachable"], primary:i, secondary:j,
+        note:`Check edge ${name_j} → ${name_i}: distance = ${pos_i} − ${pos_j} = ${dist}mi. Reachable (≤500mi) and ${name_j} itself reachable? ${(dist<=500 && cost[j]<INF) ? "yes" : "no"}.`});
+      if (dist<=500 && cost[j]<INF){
+        const leg = dist + 2*offset_i;
+        const candidate = cost[j] + (leg/mpg)*price_j;
+        snap({phase:"STATION "+name_i, on:["compute_leg","compute_cand"], primary:i, secondary:j,
+          note:`Leg miles = ${dist} + 2×${offset_i} (detour) = ${leg}mi. Cost via ${name_j} = cost[${name_j}] (${cost[j]===0?"0":cost[j].toFixed(2)}) + (${leg}/${mpg})×$${price_j.toFixed(2)} = $${candidate.toFixed(2)}.`});
+        if (candidate < cost[i]){
+          cost[i] = candidate; prev[i] = j;
+          snap({phase:"STATION "+name_i, on:["update_best","set_cost_prev"], primary:i, secondary:j,
+            note:`$${candidate.toFixed(2)} beats the previous best for ${name_i} — update cost[${name_i}] = $${candidate.toFixed(2)}, prev[${name_i}] = ${name_j}.`});
+        } else {
+          snap({phase:"STATION "+name_i, on:["update_best"], primary:i, secondary:j,
+            note:`$${candidate.toFixed(2)} is not cheaper than the current best for ${name_i} — no update.`});
+        }
+      }
+    }
+    snap({phase:"STATION "+name_i, on:["inner_loop"], primary:i,
+      note:`Done with ${name_i}. Minimum cost to reach it: ${cost[i]===INF ? "unreachable" : "$"+cost[i].toFixed(2)}.`});
+  }
+
+  if (total_distance <= start_range){
+    snap({phase:"TRIVIAL CASE", on:["check_trivial","return_trivial"], primary:null,
+      note:`Total trip distance (${total_distance}mi) is within start_range (${start_range}mi) — no stops needed at all. Return empty path, $0.`,
+      done:true, finalPath:[], finalCost:0});
+    return snaps;
+  }
+  snap({phase:"CONNECT TO FINISH", on:["check_trivial"], primary:null,
+    note:`Total trip (${total_distance}mi) exceeds start_range (${start_range}mi) — at least one stop is needed. Now check which station can reach the finish.`});
+
+  let bestCost = INF, bestLast = -1;
+  for (let i=0;i<n;i++){
+    const [name_i,pos_i,offset_i,price_i] = stations[i];
+    const remaining = total_distance - pos_i;
+    snap({phase:"CONNECT TO FINISH", on:["connect_loop","unpack_end_i","compute_remain","check_end_reach"], primary:i,
+      note:`From ${name_i} (mile ${pos_i}) to finish: remaining = ${total_distance} − ${pos_i} = ${remaining}mi. In range and ${name_i} reachable? ${(remaining<=500 && cost[i]<INF) ? "yes" : "no"}.`});
+    if (remaining<=500 && cost[i]<INF){
+      const candidate = cost[i] + (remaining/mpg)*price_i;
+      snap({phase:"CONNECT TO FINISH", on:["compute_end_cand"], primary:i,
+        note:`Cost finishing via ${name_i} = cost[${name_i}] (${cost[i].toFixed(2)}) + (${remaining}/${mpg})×$${price_i.toFixed(2)} = $${candidate.toFixed(2)}.`});
+      if (candidate < bestCost){
+        bestCost = candidate; bestLast = i;
+        snap({phase:"CONNECT TO FINISH", on:["update_best_end","set_best_end"], primary:i,
+          note:`New best finish cost: $${candidate.toFixed(2)}, via ${name_i}.`, bestLast, bestCost});
+      }
+    }
+  }
+
+  if (bestLast === -1){
+    snap({phase:"INFEASIBLE", on:["check_infeasible","return_infeasible"], primary:null,
+      note:`No station can reach the finish within range — there's a gap the truck can't cross. Return infeasible.`,
+      done:true, infeasible:true});
+    return snaps;
+  }
+
+  const path = [];
+  let cur = bestLast;
+  snap({phase:"RECONSTRUCT PATH", on:["backtrack_loop"], primary:bestLast,
+    note:`Walk backward from the winning last stop (${stations[bestLast][0]}) using prev[] to rebuild the full stop sequence.`, bestLast, bestCost});
+  while (cur !== -1){
+    path.push(stations[cur][0]);
+    snap({phase:"RECONSTRUCT PATH", on:["append_path"], primary:cur,
+      note:`Add ${stations[cur][0]} to the path.`, pathSoFar: path.slice(), bestLast, bestCost});
+    const nxt = prev[cur];
+    cur = nxt;
+    snap({phase:"RECONSTRUCT PATH", on:["move_prev"], primary:cur===-1?null:cur,
+      note:cur===-1 ? `prev is -1 — reached the start, stop backtracking.` : `Move to prev stop: ${stations[cur][0]}.`, pathSoFar: path.slice(), bestLast, bestCost});
+  }
+  path.reverse();
+  snap({phase:"DONE", on:["reverse_path","return_final"], primary:null,
+    note:`Reverse into start→finish order. Final stops: ${path.join(" → ")}. Total fuel cost: $${bestCost.toFixed(2)}.`,
+    done:true, finalPath:path, finalCost:bestCost});
+
+  return snaps;
+}
+
+// ---------- examples ----------
+const EXAMPLES = {
+  main: {
+    label: "Chicago → Denver (worked example)",
+    input: {total_distance:1000, start_range:500, mpg:10,
+      stations:[["A",150,2,3.00],["B",320,4,2.80],["C",620,3,2.70],["D",780,5,2.95],["E",950,2,3.10]]}
+  },
+  short: {
+    label: "Short trip (no stops needed)",
+    input: {total_distance:300, start_range:500, mpg:10,
+      stations:[["A",150,2,3.00],["B",320,4,2.80],["C",620,3,2.70],["D",780,5,2.95],["E",950,2,3.10]]}
+  },
+  gap: {
+    label: "Rural gap (infeasible)",
+    input: {total_distance:1000, start_range:500, mpg:10,
+      stations:[["A",150,2,3.00],["B",320,4,2.80]]}
+  },
+  custom: { label: "Your own …", input:null }
+};
+
+let snaps = [], idx = 0, currentInput = EXAMPLES.main.input;
+
+function layoutStations(input){
+  // x positions along an SVG line, 0..640 mapped from 0..total_distance
+  const W = 640, pad = 24;
+  const scale = (W - pad*2) / input.total_distance;
+  return input.stations.map(([name,pos,offset,price])=>({name,pos,offset,price,x: pad + pos*scale}));
+}
+
+function renderRoute(snapObj){
+  const input = currentInput;
+  const W = 640, H = 150, pad = 24;
+  const stations = layoutStations(input);
+  const y0 = 70;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"><title>Route</title>`;
+  svg += `<line x1="${pad}" y1="${y0}" x2="${W-pad}" y2="${y0}" stroke="var(--line)" stroke-width="2"/>`;
+  svg += `<circle cx="${pad}" cy="${y0}" r="4" fill="var(--ink)"/><text x="${pad}" y="${y0-12}" font-size="11" fill="var(--muted)">start</text>`;
+  svg += `<circle cx="${W-pad}" cy="${y0}" r="4" fill="var(--ink)"/><text x="${W-pad}" y="${y0-12}" font-size="11" fill="var(--muted)" text-anchor="end">finish</text>`;
+
+  const chosen = new Set(snapObj.finalPath || snapObj.pathSoFar || []);
+  stations.forEach((s,i)=>{
+    let color = "var(--muted)";
+    if (chosen.has(s.name)) color = "var(--good)";
+    if (snapObj.primary === i) color = "var(--accent)";
+    const yy = (i%2===0) ? y0+28 : y0-28;
+    svg += `<line x1="${s.x}" y1="${y0}" x2="${s.x}" y2="${yy}" stroke="${color}" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    svg += `<circle cx="${s.x}" cy="${yy}" r="6" fill="${color}"/>`;
+    const labelY = (i%2===0) ? yy+16 : yy-10;
+    svg += `<text x="${s.x}" y="${labelY}" font-size="11" fill="var(--ink)" text-anchor="middle">${s.name}: ${s.pos}mi</text>`;
+  });
+  svg += `</svg>`;
+  document.getElementById("routeSvgWrap").innerHTML = svg;
+}
+
+function renderTable(snapObj){
+  const input = currentInput;
+  let html = "<tr><th>station</th>" + input.stations.map(s=>`<th>${s[0]}</th>`).join("") + "</tr>";
+  html += "<tr><th>cost</th>" + input.stations.map((s,i)=>{
+    const v = snapObj.costArr[i];
+    const hit = snapObj.primary === i ? " hit" : "";
+    return `<td class="${hit.trim()}">${v===Infinity ? "—" : "$"+v.toFixed(2)}</td>`;
+  }).join("") + "</tr>";
+  html += "<tr><th>prev</th>" + input.stations.map((s,i)=>{
+    const p = snapObj.prevArr[i];
+    return `<td>${p===-1 ? "—" : input.stations[p][0]}</td>`;
+  }).join("") + "</tr>";
+  document.getElementById("dpTable").innerHTML = html;
+}
+
+function render(){
+  const s = snaps[idx];
+  renderCode(s.on, []);
+  document.getElementById("stepCount").textContent = `Step ${idx+1} of ${snaps.length}`;
+  document.getElementById("progressFill").style.width = ((idx+1)/snaps.length*100)+"%";
+  document.getElementById("phaseLbl").textContent = s.phase;
+  document.getElementById("noteLbl").textContent = s.note;
+  document.getElementById("prevBtn").disabled = idx===0;
+  document.getElementById("nextBtn").disabled = idx===snaps.length-1;
+
+  const chips = [];
+  if (s.primary!=null && currentInput.stations[s.primary]) chips.push(`<span class="chip">i = <b>${currentInput.stations[s.primary][0]}</b></span>`);
+  if (s.secondary!=null && currentInput.stations[s.secondary]) chips.push(`<span class="chip">j = <b>${currentInput.stations[s.secondary][0]}</b></span>`);
+  if (s.bestCost!=null) chips.push(`<span class="chip">best so far = <b>$${s.bestCost.toFixed(2)}</b></span>`);
+  document.getElementById("chipsRow").innerHTML = chips.join("");
+
+  renderRoute(s);
+  renderTable(s);
+
+  const rb = document.getElementById("resultBox");
+  if (s.done){
+    rb.style.display = "block";
+    if (s.infeasible){
+      rb.innerHTML = `<span style="color:var(--danger)">No feasible fuel plan — a gap in the route exceeds the vehicle's range.</span>`;
+    } else {
+      rb.innerHTML = `Stops: <b>${s.finalPath.length ? s.finalPath.join(" → ") : "(none needed)"}</b><br>Total fuel cost: <b>$${s.finalCost.toFixed(2)}</b>`;
+    }
+  } else {
+    rb.style.display = "none";
+  }
+}
+
+function goto(i){ idx = Math.max(0, Math.min(snaps.length-1, i)); render(); }
+
+function loadInput(input){
+  currentInput = input;
+  snaps = simulate(input);
+  idx = 0;
+  render();
+}
+
+function buildExampleSelect(){
+  const sel = document.getElementById("exampleSel");
+  sel.innerHTML = Object.entries(EXAMPLES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
+  sel.addEventListener("change", ()=>{
+    const key = sel.value;
+    document.getElementById("customBox").style.display = key==="custom" ? "block" : "none";
+    if (key !== "custom") loadInput(EXAMPLES[key].input);
+  });
+}
+
+document.getElementById("nextBtn").addEventListener("click", ()=>goto(idx+1));
+document.getElementById("prevBtn").addEventListener("click", ()=>goto(idx-1));
+document.getElementById("restartBtn").addEventListener("click", ()=>goto(0));
+document.addEventListener("keydown", (e)=>{
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (["TEXTAREA","SELECT","INPUT"].includes(tag)) return;
+  if (e.key === "ArrowRight") goto(idx+1);
+  if (e.key === "ArrowLeft") goto(idx-1);
+});
+document.getElementById("runCustomBtn").addEventListener("click", ()=>{
+  const errEl = document.getElementById("customErr");
+  errEl.textContent = "";
+  try{
+    const raw = JSON.parse(document.getElementById("customTa").value);
+    if (!raw.stations || !Array.isArray(raw.stations)) throw new Error("missing stations array");
+    if (raw.stations.length > 12) throw new Error("too many stations to draw readably (max 12)");
+    loadInput(raw);
+  } catch(e){
+    errEl.textContent = "Invalid input: " + e.message;
+  }
+});
+
+const themeBtn = document.getElementById("themeBtn");
+function applyTheme(t){ document.documentElement.setAttribute("data-theme", t); try{localStorage.setItem("fuelstepper-theme", t);}catch(e){} }
+themeBtn.addEventListener("click", ()=>{
+  const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  applyTheme(cur === "dark" ? "light" : "dark");
+});
+try{
+  const saved = localStorage.getItem("fuelstepper-theme");
+  if (saved) document.documentElement.setAttribute("data-theme", saved);
+}catch(e){}
+
+buildExampleSelect();
+loadInput(EXAMPLES.main.input);
+</script>
+</body>
+</html>
