@@ -29,7 +29,7 @@ export default function App() {
     <div className="flex h-screen w-screen overflow-hidden bg-canvas">
       <Sidebar />
 
-      <main className="relative flex-1">
+      <main className="relative min-w-0 flex-1">
         <MapView result={result} />
       </main>
 

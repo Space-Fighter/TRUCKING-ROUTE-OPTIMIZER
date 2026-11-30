@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-
 import L from 'leaflet'
 import { Layers } from 'lucide-react'
 
-const ACCENT = '#4f46e5'
+const ACCENT = '#3b82f6'
 
 function pinIcon(color, label) {
   return L.divIcon({
@@ -42,7 +42,7 @@ function FitBounds({ positions }) {
   useEffect(() => {
     if (!positions || positions.length === 0) return
     const bounds = L.latLngBounds(positions)
-    map.fitBounds(bounds, { padding: [60, 60] })
+    map.flyToBounds(bounds, { padding: [60, 60], duration: 1.1, easeLinearity: 0.25 })
   }, [positions, map])
   return null
 }
@@ -52,7 +52,7 @@ function LayerToggle({ satellite, onToggle }) {
     <button
       type="button"
       onClick={onToggle}
-      className="absolute bottom-6 right-3 z-[500] flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs font-semibold text-ink shadow-[0_8px_24px_-6px_rgba(15,23,42,0.25)] ring-1 ring-black/5 backdrop-blur-sm transition hover:bg-white"
+      className="absolute bottom-6 right-3 z-[500] flex items-center gap-2 rounded-xl bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow-[0_8px_24px_-6px_rgba(15,23,42,0.25)] ring-1 ring-border backdrop-blur-sm transition hover:bg-surface"
     >
       <Layers className="h-3.5 w-3.5 text-muted" />
       {satellite ? 'Map' : 'Satellite'}
@@ -62,7 +62,7 @@ function LayerToggle({ satellite, onToggle }) {
 
 export default function MapView({ result }) {
   const mapRef = useRef(null)
-  const [satellite, setSatellite] = useState(false)
+  const [satellite, setSatellite] = useState(true)
 
   const routeLatLngs = useMemo(() => {
     if (!result?.route?.coordinates) return []
@@ -118,20 +118,20 @@ export default function MapView({ result }) {
               <Marker key={i} position={[lat, lon]} icon={stopIcon(i + 1)}>
                 <Popup>
                   <div className="min-w-[180px] font-sans">
-                    <p className="text-sm font-semibold text-slate-800">{p.name}</p>
-                    <p className="text-xs text-slate-500">{p.city}, {p.state}</p>
-                    <div className="mt-2 space-y-1 text-xs text-slate-600">
+                    <p className="text-sm font-semibold text-ink">{p.name}</p>
+                    <p className="text-xs text-muted">{p.city}, {p.state}</p>
+                    <div className="mt-2 space-y-1 text-xs text-muted">
                       <div className="flex justify-between">
                         <span>Price / gal</span>
-                        <span className="font-medium text-slate-800">${p.price_per_gallon.toFixed(2)}</span>
+                        <span className="font-medium text-ink">${p.price_per_gallon.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between">
                         <span>Distance into trip</span>
-                        <span className="font-medium text-slate-800">{p.distance_into_trip_miles} mi</span>
+                        <span className="font-medium text-ink">{p.distance_into_trip_miles} mi</span>
                       </div>
                       <div className="flex justify-between">
                         <span>Cost at stop</span>
-                        <span className="font-medium text-slate-800">${p.cost.toFixed(2)}</span>
+                        <span className="font-medium text-ink">${p.cost.toFixed(2)}</span>
                       </div>
                     </div>
                   </div>

@@ -1,14 +1,29 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-accent: #4f46e5;
-  --color-accent-light: #eef2ff;
-  --color-ink: #0f172a;
-  --color-muted: #64748b;
+  --color-accent: #7c93e0;
+  --color-accent-light: #eef1fb;
+  --color-ink: #1c2230;
+  --color-muted: #6b7280;
   --color-surface: #ffffff;
-  --color-canvas: #f6f7fb;
+  --color-surface-muted: #f4f5f8;
+  --color-canvas: #f8f8fa;
+  --color-border: #e7e8ed;
+  --color-on-accent: #20263a;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+:root.dark {
+  --color-accent: #8da3e8;
+  --color-accent-light: rgba(141, 163, 232, 0.12);
+  --color-ink: #e4e5ea;
+  --color-muted: #8c8f99;
+  --color-surface: #1c1e24;
+  --color-surface-muted: #24262d;
+  --color-canvas: #16171c;
+  --color-border: #2c2e36;
 }
 
 html,
@@ -34,7 +49,13 @@ body,
 
 .leaflet-popup-content-wrapper {
   border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
   box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.2);
+}
+
+.leaflet-popup-tip {
+  background: var(--color-surface);
 }
 
 .leaflet-popup-content {
@@ -52,7 +73,7 @@ body,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d4d7e2;
+  background: var(--color-border);
   border-radius: 8px;
 }
 

@@ -1,8 +1,11 @@
-import { Fuel, Waypoints } from 'lucide-react'
+import { Fuel, Waypoints, Sun, Moon } from 'lucide-react'
+import { useTheme } from '../lib/theme.js'
 
 export default function Sidebar() {
+  const [isDark, setIsDark] = useTheme()
+
   return (
-    <aside className="hidden md:flex w-[220px] shrink-0 flex-col border-r border-slate-200 bg-white px-4 py-5">
+    <aside className="flex w-[220px] shrink-0 flex-col border-r border-border bg-surface px-4 py-5">
       <div className="flex items-center gap-2 px-1">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white shadow-sm">
           <Fuel className="h-5 w-5" />
@@ -20,9 +23,19 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <div className="mt-auto px-1 pb-1 text-[11px] text-muted">
-        <p>Fuel-optimal routing</p>
-        <p className="mt-0.5">across the continental US</p>
+      <div className="mt-auto">
+        <button
+          type="button"
+          onClick={() => setIsDark((d) => !d)}
+          className="mb-4 flex w-full items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted transition hover:text-ink"
+        >
+          {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          {isDark ? 'Light mode' : 'Dark mode'}
+        </button>
+        <div className="px-1 pb-1 text-[11px] text-muted">
+          <p>Fuel-optimal routing</p>
+          <p className="mt-0.5">across the continental US</p>
+        </div>
       </div>
     </aside>
   )

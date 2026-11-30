@@ -1,5 +1,9 @@
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL ??
+  (import.meta.env.PROD ? 'https://trucking-route-optimizer-api.onrender.com' : '')
+
 export async function planRoute({ start, finish, starting_range_miles }) {
-  const res = await fetch('/api/route/', {
+  const res = await fetch(`${API_BASE}/api/route/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
