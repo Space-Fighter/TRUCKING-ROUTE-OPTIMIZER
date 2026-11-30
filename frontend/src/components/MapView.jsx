@@ -4,6 +4,7 @@ import L from 'leaflet'
 import { Layers } from 'lucide-react'
 
 const ACCENT = '#e08a3e'
+const ROUTE_COLOR = '#4285f4'
 
 function pinIcon(color, label) {
   return L.divIcon({
@@ -105,7 +106,7 @@ export default function MapView({ result }) {
       {routeLatLngs.length > 0 && (
         <>
           <Polyline positions={routeLatLngs} pathOptions={{ color: '#ffffff', weight: 8, opacity: satellite ? 0.85 : 0 }} />
-          <Polyline positions={routeLatLngs} pathOptions={{ color: ACCENT, weight: 5, opacity: 0.9 }} />
+          <Polyline positions={routeLatLngs} pathOptions={{ color: ROUTE_COLOR, weight: 5, opacity: 0.9 }} />
           <FitBounds positions={routeLatLngs} />
 
           {startLatLng && <Marker position={startLatLng} icon={pinIcon('#10b981', 'A')} />}
