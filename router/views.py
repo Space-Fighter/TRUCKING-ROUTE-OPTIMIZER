@@ -1,6 +1,7 @@
 import time
 
 from django.conf import settings
+from django.http import FileResponse, Http404
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -38,6 +39,17 @@ def index(request):
         "usage": "POST /api/route/ (or /api/route/baseline/) with "
                  "{\"start\": \"City, ST\", \"finish\": \"City, ST\", \"starting_range_miles\": 500}",
     })
+
+
+def benchmark_routes(request):
+    """GET /data/benchmark_routes.json — the committed, precomputed
+    optimal-vs-baseline benchmark sample (see build_benchmark_routes), served
+    as a static file for the frontend's Tests/Performance tabs to fetch
+    directly. Not under /api/ since it isn't a computed API response."""
+    path = settings.BASE_DIR / "data" / "benchmark_routes.json"
+    if not path.exists():
+        raise Http404("benchmark_routes.json has not been generated yet")
+    return FileResponse(open(path, "rb"), content_type="application/json")
 
 
 def _run_pipeline(data, solve):

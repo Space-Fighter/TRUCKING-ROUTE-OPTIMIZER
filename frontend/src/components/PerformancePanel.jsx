@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import {
   ResponsiveContainer,
   ScatterChart,
@@ -13,7 +13,7 @@ import {
   Cell,
 } from 'recharts'
 import { AlertTriangle, BarChart3, Loader2, TrendingDown, Hash, DollarSign } from 'lucide-react'
-import { BENCHMARK_URL } from '../lib/api.js'
+import { useBenchmarkRoutes } from '../lib/useBenchmarkRoutes.js'
 
 const BANDS = [
   { id: 'short', label: 'Short\n<300mi', min: 0, max: 300 },
@@ -45,28 +45,7 @@ function StatTile({ icon, label, value }) {
 }
 
 export default function PerformancePanel() {
-  const [routes, setRoutes] = useState(null)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    let cancelled = false
-    fetch(BENCHMARK_URL)
-      .then((res) => {
-        if (!res.ok) throw new Error('not-found')
-        return res.json().catch(() => {
-          throw new Error('not-found')
-        })
-      })
-      .then((data) => {
-        if (!cancelled) setRoutes(Array.isArray(data) ? data : [])
-      })
-      .catch(() => {
-        if (!cancelled) setError('Benchmark routes haven’t been generated yet.')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const { routes, error } = useBenchmarkRoutes()
 
   const feasible = useMemo(
     () => (routes ?? []).filter((r) => r.optimal?.feasible !== false && r.baseline?.feasible !== false),

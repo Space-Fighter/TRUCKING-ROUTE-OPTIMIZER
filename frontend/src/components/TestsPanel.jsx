@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { motion } from 'framer-motion'
 import { AlertTriangle, FlaskConical, Loader2, ChevronRight } from 'lucide-react'
-import { BENCHMARK_URL } from '../lib/api.js'
+import { useBenchmarkRoutes } from '../lib/useBenchmarkRoutes.js'
 
 const BANDS = [
   { id: 'short', label: 'Short (<300 mi)', min: 0, max: 300 },
@@ -30,28 +30,7 @@ function pctSaved(route) {
 }
 
 export default function TestsPanel({ onRerun }) {
-  const [routes, setRoutes] = useState(null)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    let cancelled = false
-    fetch(BENCHMARK_URL)
-      .then((res) => {
-        if (!res.ok) throw new Error('not-found')
-        return res.json().catch(() => {
-          throw new Error('not-found')
-        })
-      })
-      .then((data) => {
-        if (!cancelled) setRoutes(Array.isArray(data) ? data : [])
-      })
-      .catch(() => {
-        if (!cancelled) setError('Benchmark routes haven’t been generated yet.')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const { routes, error } = useBenchmarkRoutes()
 
   const grouped = useMemo(() => {
     if (!routes) return []
