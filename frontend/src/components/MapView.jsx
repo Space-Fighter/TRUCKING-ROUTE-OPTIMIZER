@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
+import { Layers } from 'lucide-react'
 
 const ACCENT = '#4f46e5'
 
@@ -46,8 +47,22 @@ function FitBounds({ positions }) {
   return null
 }
 
+function LayerToggle({ satellite, onToggle }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="absolute bottom-6 right-3 z-[500] flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs font-semibold text-ink shadow-[0_8px_24px_-6px_rgba(15,23,42,0.25)] ring-1 ring-black/5 backdrop-blur-sm transition hover:bg-white"
+    >
+      <Layers className="h-3.5 w-3.5 text-muted" />
+      {satellite ? 'Map' : 'Satellite'}
+    </button>
+  )
+}
+
 export default function MapView({ result }) {
   const mapRef = useRef(null)
+  const [satellite, setSatellite] = useState(false)
 
   const routeLatLngs = useMemo(() => {
     if (!result?.route?.coordinates) return []
@@ -67,14 +82,29 @@ export default function MapView({ result }) {
       zoomControl={false}
       className="h-full w-full"
     >
-      <TileLayer
-        attribution="Tiles &copy; Esri"
-        url="https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
-      />
-      <TileLayer url="https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}" />
+      {satellite ? (
+        <>
+          <TileLayer
+            attribution="Tiles &copy; Esri"
+            url="https://server.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+          />
+          <TileLayer url="https://server.arcgisonline.com/arcgis/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}" />
+        </>
+      ) : (
+        <>
+          <TileLayer
+            attribution="Tiles &copy; Esri"
+            url="https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+          />
+          <TileLayer url="https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}" />
+        </>
+      )}
+
+      <LayerToggle satellite={satellite} onToggle={() => setSatellite((s) => !s)} />
 
       {routeLatLngs.length > 0 && (
         <>
+          <Polyline positions={routeLatLngs} pathOptions={{ color: '#ffffff', weight: 8, opacity: satellite ? 0.85 : 0 }} />
           <Polyline positions={routeLatLngs} pathOptions={{ color: ACCENT, weight: 5, opacity: 0.9 }} />
           <FitBounds positions={routeLatLngs} />
 
