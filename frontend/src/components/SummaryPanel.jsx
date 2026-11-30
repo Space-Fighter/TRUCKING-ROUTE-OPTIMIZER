@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { Route, DollarSign, Fuel, AlertTriangle, MapPinned } from 'lucide-react'
+import { Route, AlertTriangle, MapPinned } from 'lucide-react'
+import ComparisonPanel from './ComparisonPanel.jsx'
 
 function StatCard({ icon, label, value, accent = false }) {
   return (
@@ -45,7 +46,7 @@ function StopCard({ stop, index }) {
   )
 }
 
-export default function SummaryPanel({ result, children }) {
+export default function SummaryPanel({ result, children, baselineResult, baselineLoading, baselineError }) {
   if (!result) {
     return (
       <aside className="flex w-[340px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-canvas p-4">
@@ -64,20 +65,18 @@ export default function SummaryPanel({ result, children }) {
     <aside className="flex w-[340px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-border bg-canvas p-4">
       {children}
 
-      <div className="grid grid-cols-1 gap-3">
-        <StatCard
-          icon={<Route className="h-5 w-5" />}
-          label="Total distance"
-          value={`${result.distance_miles.toLocaleString()} mi`}
-        />
-        <StatCard
-          icon={<DollarSign className="h-5 w-5" />}
-          label="Total fuel cost"
-          value={`$${result.total_fuel_cost.toFixed(2)}`}
-          accent
-        />
-        <StatCard icon={<Fuel className="h-5 w-5" />} label="Fuel stops" value={stops.length} />
-      </div>
+      <StatCard
+        icon={<Route className="h-5 w-5" />}
+        label="Total distance"
+        value={`${result.distance_miles.toLocaleString()} mi`}
+      />
+
+      <ComparisonPanel
+        optimal={result}
+        baseline={baselineResult}
+        baselineLoading={baselineLoading}
+        baselineError={baselineError}
+      />
 
       <div className="mt-1 flex items-center justify-between px-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Stops in order</p>

@@ -5,6 +5,8 @@
 @theme {
   --color-accent: #e08a3e;
   --color-accent-light: #fcefe0;
+  --color-baseline: #5b7a91;
+  --color-baseline-light: #e7edf1;
   --color-ink: #1c2230;
   --color-muted: #6b7280;
   --color-surface: #ffffff;
@@ -18,6 +20,8 @@
 :root.dark {
   --color-accent: #e8a05e;
   --color-accent-light: rgba(232, 160, 94, 0.14);
+  --color-baseline: #7a97ab;
+  --color-baseline-light: rgba(122, 151, 171, 0.14);
   --color-ink: #e4e5ea;
   --color-muted: #8c8f99;
   --color-surface: #1c1e24;

@@ -1,11 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Search, MapPin, Flag, Gauge, Loader2 } from 'lucide-react'
 
-export default function SearchCard({ initial, onPlan, loading, error }) {
+export default function SearchCard({ initial, onPlan, loading, error, autoSubmit }) {
   const [start, setStart] = useState(initial.start)
   const [finish, setFinish] = useState(initial.finish)
   const [range, setRange] = useState(initial.starting_range_miles)
+
+  useEffect(() => {
+    if (autoSubmit) {
+      onPlan({ start: initial.start.trim(), finish: initial.finish.trim(), starting_range_miles: initial.starting_range_miles })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function handleSubmit(e) {
     e.preventDefault()

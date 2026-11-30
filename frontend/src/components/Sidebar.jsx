@@ -1,7 +1,13 @@
-import { Fuel, Waypoints, Sun, Moon } from 'lucide-react'
+import { Fuel, Waypoints, FlaskConical, BarChart3, Sun, Moon } from 'lucide-react'
 import { useTheme } from '../lib/theme.js'
 
-export default function Sidebar() {
+const NAV_ITEMS = [
+  { id: 'find-route', label: 'Find Route', icon: Waypoints },
+  { id: 'tests', label: 'Tests', icon: FlaskConical },
+  { id: 'performance', label: 'Performance', icon: BarChart3 },
+]
+
+export default function Sidebar({ section, onSectionChange }) {
   const [isDark, setIsDark] = useTheme()
 
   return (
@@ -16,12 +22,24 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <div className="mt-8">
-        <div className="flex items-center gap-2 rounded-lg bg-accent-light px-3 py-2 text-sm font-medium text-accent">
-          <Waypoints className="h-4 w-4" />
-          New trip
-        </div>
-      </div>
+      <nav className="mt-8 flex flex-col gap-1">
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const active = section === id
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSectionChange(id)}
+              className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition ${
+                active ? 'bg-accent-light text-accent' : 'text-muted hover:text-ink'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          )
+        })}
+      </nav>
 
       <div className="mt-auto">
         <button
