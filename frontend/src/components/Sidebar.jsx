@@ -1,0 +1,29 @@
+import { Fuel, Waypoints } from 'lucide-react'
+
+export default function Sidebar() {
+  return (
+    <aside className="hidden md:flex w-[220px] shrink-0 flex-col border-r border-slate-200 bg-white px-4 py-5">
+      <div className="flex items-center gap-2 px-1">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white shadow-sm">
+          <Fuel className="h-5 w-5" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold leading-tight text-ink">Spotter</p>
+          <p className="text-[11px] leading-tight text-muted">Fuel Router</p>
+        </div>
+      </div>
+
+      <div className="mt-8">
+        <div className="flex items-center gap-2 rounded-lg bg-accent-light px-3 py-2 text-sm font-medium text-accent">
+          <Waypoints className="h-4 w-4" />
+          New trip
+        </div>
+      </div>
+
+      <div className="mt-auto px-1 pb-1 text-[11px] text-muted">
+        <p>Fuel-optimal routing</p>
+        <p className="mt-0.5">across the continental US</p>
+      </div>
+    </aside>
+  )
+}
