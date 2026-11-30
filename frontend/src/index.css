@@ -3,21 +3,21 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-accent: #7c93e0;
-  --color-accent-light: #eef1fb;
+  --color-accent: #e08a3e;
+  --color-accent-light: #fcefe0;
   --color-ink: #1c2230;
   --color-muted: #6b7280;
   --color-surface: #ffffff;
   --color-surface-muted: #f4f5f8;
   --color-canvas: #f8f8fa;
   --color-border: #e7e8ed;
-  --color-on-accent: #20263a;
+  --color-on-accent: #241506;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 :root.dark {
-  --color-accent: #8da3e8;
-  --color-accent-light: rgba(141, 163, 232, 0.12);
+  --color-accent: #e8a05e;
+  --color-accent-light: rgba(232, 160, 94, 0.14);
   --color-ink: #e4e5ea;
   --color-muted: #8c8f99;
   --color-surface: #1c1e24;

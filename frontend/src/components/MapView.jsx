@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-
 import L from 'leaflet'
 import { Layers } from 'lucide-react'
 
-const ACCENT = '#3b82f6'
+const ACCENT = '#e08a3e'
 
 function pinIcon(color, label) {
   return L.divIcon({
