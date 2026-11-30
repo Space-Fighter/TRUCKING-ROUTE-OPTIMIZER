@@ -5,6 +5,7 @@ import SearchCard from './components/SearchCard.jsx'
 import MapView from './components/MapView.jsx'
 import SummaryPanel from './components/SummaryPanel.jsx'
 import TestsPanel from './components/TestsPanel.jsx'
+import TestCaseActionBar from './components/TestCaseActionBar.jsx'
 import PerformancePanel from './components/PerformancePanel.jsx'
 import { planRoute, planRouteBaseline } from './lib/api.js'
 
@@ -16,6 +17,7 @@ const MAX_PANE_PCT = 60
 export default function App() {
   const [section, setSection] = useState('find-route')
   const [seed, setSeed] = useState({ ...INITIAL, key: 0, auto: false })
+  const [testDetailRoute, setTestDetailRoute] = useState(null)
 
   const [optimalResult, setOptimalResult] = useState(null)
   const [baselineResult, setBaselineResult] = useState(null)
@@ -85,7 +87,7 @@ export default function App() {
     }
   }
 
-  function handleRerun(route) {
+  function handleRunLive(route) {
     setSection('find-route')
     setSeed({
       start: route.start,
@@ -96,21 +98,38 @@ export default function App() {
     })
   }
 
+  function handleViewTestCase(route) {
+    setTestDetailRoute(route)
+    setSection('test-detail')
+  }
+
+  const showMapLayout = section === 'find-route' || section === 'test-detail'
+  const mapResult = section === 'test-detail' ? testDetailRoute?.optimal ?? null : optimalResult
+  const mapBaseline = section === 'test-detail' ? testDetailRoute?.baseline ?? null : baselineResult
+
+  // Benchmark entries keep distance_miles on the route record itself, as a
+  // sibling of optimal/baseline, rather than duplicating it onto each side
+  // the way the live API response does — merge it in so SummaryPanel can
+  // read result.distance_miles the same way regardless of where it came from.
+  const testDetailSummaryResult = testDetailRoute?.optimal
+    ? { ...testDetailRoute.optimal, distance_miles: testDetailRoute.distance_miles }
+    : null
+
   return (
     <div ref={containerRef} className="flex h-screen w-screen overflow-hidden bg-canvas">
       <Sidebar
-        section={section}
+        section={section === 'test-detail' ? 'tests' : section}
         onSectionChange={setSection}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed((c) => !c)}
       />
 
-      {section === 'find-route' && (
+      {showMapLayout && (
         <>
           <main className="relative min-w-0 flex-1">
             <MapView
-              result={optimalResult}
-              baselineResult={baselineResult}
+              result={mapResult}
+              baselineResult={mapBaseline}
               splitView={splitView}
               onToggleSplitView={() => setSplitView((v) => !v)}
             />
@@ -126,30 +145,48 @@ export default function App() {
             </div>
           </div>
 
-          <SummaryPanel
-            style={{ width: `${rightPaneWidthPct}%` }}
-            result={optimalResult}
-            baselineResult={baselineResult}
-            baselineLoading={baselineLoading}
-            baselineError={baselineError}
-            splitView={splitView}
-            onToggleSplitView={() => setSplitView((v) => !v)}
-          >
-            <SearchCard
-              key={seed.key}
-              initial={seed}
-              autoSubmit={seed.auto}
-              onPlan={handlePlan}
-              loading={loading}
-              error={error}
-            />
-          </SummaryPanel>
+          {section === 'test-detail' ? (
+            <SummaryPanel
+              style={{ width: `${rightPaneWidthPct}%` }}
+              result={testDetailSummaryResult}
+              baselineResult={testDetailRoute?.baseline ?? null}
+              baselineLoading={false}
+              baselineError={null}
+              splitView={splitView}
+              onToggleSplitView={() => setSplitView((v) => !v)}
+            >
+              <TestCaseActionBar
+                route={testDetailRoute}
+                onBack={() => setSection('tests')}
+                onRunLive={handleRunLive}
+              />
+            </SummaryPanel>
+          ) : (
+            <SummaryPanel
+              style={{ width: `${rightPaneWidthPct}%` }}
+              result={optimalResult}
+              baselineResult={baselineResult}
+              baselineLoading={baselineLoading}
+              baselineError={baselineError}
+              splitView={splitView}
+              onToggleSplitView={() => setSplitView((v) => !v)}
+            >
+              <SearchCard
+                key={seed.key}
+                initial={seed}
+                autoSubmit={seed.auto}
+                onPlan={handlePlan}
+                loading={loading}
+                error={error}
+              />
+            </SummaryPanel>
+          )}
         </>
       )}
 
       {section === 'tests' && (
         <main className="min-w-0 flex-1 overflow-y-auto bg-canvas p-6">
-          <TestsPanel onRerun={handleRerun} />
+          <TestsPanel onView={handleViewTestCase} />
         </main>
       )}
 

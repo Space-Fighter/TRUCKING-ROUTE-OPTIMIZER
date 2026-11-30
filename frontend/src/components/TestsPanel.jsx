@@ -46,7 +46,7 @@ function feasibilityTag(route) {
   return { tone: 'neutral', label: 'both infeasible' }
 }
 
-export default function TestsPanel({ onRerun }) {
+export default function TestsPanel({ onView }) {
   const { routes, error } = useBenchmarkRoutes()
 
   const grouped = useMemo(() => {
@@ -64,7 +64,8 @@ export default function TestsPanel({ onRerun }) {
         <h1 className="text-lg font-semibold text-ink">Benchmark test routes</h1>
       </div>
       <p className="mb-6 text-sm text-muted">
-        Precomputed optimal-vs-baseline comparisons across a sample of US routes. Click a route to rerun it live.
+        Precomputed optimal-vs-baseline comparisons across a sample of US routes. Click a route to see its stored
+        result, then rerun it live from there if you want.
       </p>
 
       {error && (
@@ -102,7 +103,7 @@ export default function TestsPanel({ onRerun }) {
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.02, duration: 0.2 }}
-                    onClick={() => onRerun(route)}
+                    onClick={() => onView(route)}
                     className="flex items-center gap-3 rounded-xl bg-surface p-3 text-left ring-1 ring-border transition hover:ring-accent/40"
                   >
                     <div className="min-w-0 flex-1">
