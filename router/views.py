@@ -1,4 +1,5 @@
 from django.conf import settings
+from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -26,6 +27,14 @@ def _station_feature(stop):
             "cost": round(stop["cost"], 2),
         },
     }
+
+
+@api_view(["GET"])
+def index(request):
+    return Response({
+        "status": "ok",
+        "usage": "POST /api/route/ with {\"start\": \"City, ST\", \"finish\": \"City, ST\", \"starting_range_miles\": 500}",
+    })
 
 
 class RouteView(APIView):
@@ -63,9 +72,18 @@ class RouteView(APIView):
             )
             plan = fuel_graph.solve(candidates, distance_miles, starting_range_miles)
 
+        final_route_coordinates = route["coordinates"]
+        if plan["feasible"] and plan["stops"]:
+            waypoints = [start_coord] + [(s["lat"], s["lon"]) for s in plan["stops"]] + [finish_coord]
+            try:
+                final_route = routing.get_route_with_waypoints(waypoints)
+            except UpstreamServiceError as exc:
+                return Response({"detail": str(exc)}, status=502)
+            final_route_coordinates = final_route["coordinates"]
+
         return Response({
             "distance_miles": round(distance_miles, 1),
-            "route": {"type": "LineString", "coordinates": route["coordinates"]},
+            "route": {"type": "LineString", "coordinates": final_route_coordinates},
             "fuel_stops": {
                 "type": "FeatureCollection",
                 "features": [_station_feature(s) for s in plan["stops"]],

@@ -1,8 +1,13 @@
 from router.services import fuel_graph
 
 
-def _candidate(distance, price, name="s"):
-    return {"distance_into_trip_miles": distance, "price_per_gallon": price, "name": name}
+def _candidate(distance, price, name="s", offset=0.0):
+    return {
+        "distance_into_trip_miles": distance,
+        "price_per_gallon": price,
+        "name": name,
+        "distance_from_route_miles": offset,
+    }
 
 
 def test_short_trip_needs_no_stops():
@@ -43,6 +48,23 @@ def test_single_stop_priced_on_full_leg_from_start_not_next_hop():
     first_stop = next(s for s in plan["stops"] if s["name"] == "first")
     assert abs(first_stop["gallons_purchased"] - 40.0) < 1e-6  # 400mi / 10mpg
     assert abs(first_stop["cost"] - 80.0) < 1e-6  # 40gal * $2.00
+
+
+def test_detour_offset_counts_against_range_and_cost():
+    # Two stations project to nearly the same point on the route (490 vs 495mi
+    # in), but "far-offset" sits 20mi off the corridor while "near-offset" sits
+    # right on it. far-offset's lower price is a trap: its detour (495+20=515mi)
+    # exceeds the 500mi starting range, so it's actually unreachable as a first
+    # stop at all -- the algorithm must fall back to near-offset despite its
+    # higher per-gallon price.
+    candidates = [
+        _candidate(495, price=2.00, name="far-offset-cheaper-price", offset=20.0),
+        _candidate(490, price=2.10, name="near-offset-pricier", offset=0.0),
+    ]
+    plan = fuel_graph.solve(candidates, total_distance_miles=900, starting_range_miles=500)
+    assert plan["feasible"] is True
+    assert [s["name"] for s in plan["stops"]] == ["near-offset-pricier"]
+    assert abs(plan["total_fuel_cost"] - (490 / 10 * 2.10)) < 1e-6
 
 
 def test_infeasible_gap_is_reported():

@@ -1,4 +1,4 @@
-"""Thin OSRM client: two coordinates -> one route (geometry + distance)."""
+"""Thin OSRM client: coordinates -> one route (geometry + distance)."""
 import requests
 from django.conf import settings
 
@@ -8,17 +8,13 @@ from router.services.dev_cache import cached
 METERS_PER_MILE = 1609.344
 
 
-def _route_cache_key(start, finish):
-    return f"{start[0]:.5f},{start[1]:.5f}->{finish[0]:.5f},{finish[1]:.5f}"
-
-
-@cached(key_fn=_route_cache_key)
-def get_route(start: tuple[float, float], finish: tuple[float, float]) -> dict:
-    """start/finish are (lat, lon). Returns {"coordinates": [[lon, lat], ...],
-    "distance_miles": float}. Raises RoutingError."""
-    start_lon, start_lat = start[1], start[0]
-    finish_lon, finish_lat = finish[1], finish[0]
-    url = f"{settings.OSRM_BASE_URL}/route/v1/driving/{start_lon},{start_lat};{finish_lon},{finish_lat}"
+def _request_route(coords: list[tuple[float, float]]) -> dict:
+    """coords: [(lat, lon), ...], at least 2 points, in visiting order. Returns
+    {"coordinates": [[lon, lat], ...], "distance_miles": float}. Raises
+    RoutingError. One HTTP request regardless of how many coords are passed —
+    OSRM takes a semicolon-separated waypoint list on a single route call."""
+    path = ";".join(f"{lon},{lat}" for lat, lon in coords)
+    url = f"{settings.OSRM_BASE_URL}/route/v1/driving/{path}"
 
     try:
         resp = requests.get(
@@ -45,3 +41,28 @@ def get_route(start: tuple[float, float], finish: tuple[float, float]) -> dict:
         raise RoutingError("OSRM route geometry has fewer than 2 points")
 
     return {"coordinates": coordinates, "distance_miles": distance_miles}
+
+
+def _route_cache_key(start, finish):
+    return f"{start[0]:.5f},{start[1]:.5f}->{finish[0]:.5f},{finish[1]:.5f}"
+
+
+@cached(key_fn=_route_cache_key)
+def get_route(start: tuple[float, float], finish: tuple[float, float]) -> dict:
+    """start/finish are (lat, lon). The 2-waypoint case of
+    get_route_with_waypoints, kept as its own cached entry point since it's the
+    common/first call every request makes."""
+    return _request_route([start, finish])
+
+
+def _waypoints_cache_key(coords):
+    return "->".join(f"{lat:.5f},{lon:.5f}" for lat, lon in coords)
+
+
+@cached(key_fn=_waypoints_cache_key)
+def get_route_with_waypoints(coords: list[tuple[float, float]]) -> dict:
+    """coords: [start, stop1, stop2, ..., finish], each (lat, lon), in visiting
+    order. Still a single OSRM request no matter how many stops are included."""
+    if len(coords) < 2:
+        raise RoutingError("get_route_with_waypoints needs at least start and finish")
+    return _request_route(coords)

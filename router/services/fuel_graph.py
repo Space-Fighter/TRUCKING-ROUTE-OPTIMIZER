@@ -10,9 +10,17 @@ DEFAULT_RANGE_MILES (full top-off assumed at every stop, per spec).
 Pricing (this is the part that's easy to get backwards): "always top off to
 full" means the gallons bought AT a stop equal however far you drove to REACH
 it (since the previous fill-up), and are priced at THAT stop, not at wherever
-you started the leg. So edge (A -> B) costs `(B.distance - A.distance)/mpg *
-B.price_per_gallon` — charged at the destination, not the origin — except
-B == finish, which costs nothing (you don't buy fuel at your destination).
+you started the leg. So edge (A -> B) costs `hop_miles/mpg * B.price_per_gallon`
+— charged at the destination, not the origin — except B == finish, which costs
+nothing (you don't buy fuel at your destination).
+
+`hop_miles` includes the detour off the route corridor to actually reach a
+station: a station projecting to nearly the same point on the route as another
+but sitting much further off it (`distance_from_route_miles`, from
+corridor.py) costs more range and more fuel to reach than its price tag alone
+would suggest, so that detour distance is added once, charged to that station.
+No detour is charged arriving at the finish (you don't leave the route to
+reach your destination).
 """
 import heapq
 import math
@@ -42,12 +50,21 @@ def _range_for(node, starting_range_miles):
     return starting_range_miles if node.kind == "start" else settings.DEFAULT_RANGE_MILES
 
 
+def _hop_miles(a, b):
+    """Distance actually driven from a to b, including the one-way detour off
+    the route corridor to reach station b. No detour charged into the finish."""
+    base = b.distance_miles - a.distance_miles
+    if b.kind == "station":
+        return base + b.station["distance_from_route_miles"]
+    return base
+
+
 def _edge_cost(a, b):
-    """Cost of the fuel bought AT b to cover the a->b leg. Free if b is the
-    finish (no purchase at the destination)."""
+    """Cost of the fuel bought AT b to cover the a->b leg (detour included).
+    Free if b is the finish (no purchase at the destination)."""
     if b.kind == "finish":
         return 0.0
-    gallons = (b.distance_miles - a.distance_miles) / settings.MILES_PER_GALLON
+    gallons = _hop_miles(a, b) / settings.MILES_PER_GALLON
     return gallons * b.price_per_gallon
 
 
@@ -58,8 +75,7 @@ def _build_edges(nodes, starting_range_miles):
         reach = _range_for(a, starting_range_miles)
         for j in range(i + 1, len(nodes)):
             b = nodes[j]
-            hop_miles = b.distance_miles - a.distance_miles
-            if hop_miles <= reach:
+            if _hop_miles(a, b) <= reach:
                 adjacency[i].append((j, _edge_cost(a, b)))
     return adjacency
 
@@ -102,6 +118,8 @@ def _find_gap(nodes, starting_range_miles):
     last_reachable_range = starting_range_miles
     for node in nodes[1:]:
         hop = node.distance_miles - last_reachable_dist
+        if node.kind == "station":
+            hop += node.station["distance_from_route_miles"]
         if hop <= last_reachable_range:
             last_reachable_dist = node.distance_miles
             last_reachable_range = settings.DEFAULT_RANGE_MILES
@@ -141,7 +159,7 @@ def solve(candidates, total_distance_miles, starting_range_miles):
         a, b = nodes[idx_a], nodes[idx_b]
         if b.kind != "station":
             continue
-        gallons = (b.distance_miles - a.distance_miles) / settings.MILES_PER_GALLON
+        gallons = _hop_miles(a, b) / settings.MILES_PER_GALLON
         stop = dict(b.station)
         stop["gallons_purchased"] = gallons
         stop["cost"] = gallons * b.price_per_gallon

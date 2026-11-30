@@ -11,12 +11,18 @@ Architecture diagrams: [docs/architecture/](docs/architecture/previews/).
 
 One OSRM call gets the route geometry. Every fuel station within 8 miles of
 that route is a candidate; each is projected onto the route to get its
-"distance into the trip." Candidates (plus start/finish) become nodes in a DAG
-— an edge connects station A to station B if B is reachable on one 500-mile
-tank from A — and Dijkstra finds the cheapest sequence of stops across that
-DAG, pricing each stop by how far you drove since the last fill-up (because the
-tank is always topped back off to full). Exactly 3 external calls total:
-geocode start, geocode finish, route. Everything else is local computation.
+"distance into the trip" and its own offset off the corridor (the detour
+needed to actually reach it). Candidates (plus start/finish) become nodes in a
+DAG — an edge connects station A to station B if B is reachable on one
+500-mile tank from A, detour included — and Dijkstra finds the cheapest
+sequence of stops across that DAG, pricing each stop by how far you drove
+(detour included) since the last fill-up, because the tank is always topped
+back off to full. If that plan includes any stops, a second OSRM call —
+passing start, every chosen stop, and finish as one ordered waypoint list — gets
+the real route that actually passes through them, used as the final map; trips
+needing zero stops skip this call entirely and reuse the first route as-is.
+Two Nominatim geocode calls (start, finish) plus one or two OSRM calls:
+comfortably inside the assignment's "two or three routing calls acceptable."
 
 ## Setup
 
