@@ -15,6 +15,9 @@ def test_short_trip_needs_no_stops():
     assert plan["feasible"] is True
     assert plan["stops"] == []
     assert plan["total_fuel_cost"] == 0.0
+    assert plan["num_stops"] == 0
+    assert plan["avg_price_per_gallon"] == 0.0
+    assert plan["total_detour_miles"] == 0.0
 
 
 def test_picks_cheaper_station_over_nearer_pricier_one():
@@ -32,6 +35,9 @@ def test_picks_cheaper_station_over_nearer_pricier_one():
     # "Always top off to full": the gallons bought at a stop equal however far
     # you drove to reach it (495mi from start), priced at that stop ($2.50/gal).
     assert abs(plan["total_fuel_cost"] - (495 / 10 * 2.50)) < 1e-6
+    assert plan["num_stops"] == 1
+    assert abs(plan["avg_price_per_gallon"] - 2.50) < 1e-6
+    assert plan["total_detour_miles"] == 0.0
 
 
 def test_single_stop_priced_on_full_leg_from_start_not_next_hop():
@@ -48,6 +54,7 @@ def test_single_stop_priced_on_full_leg_from_start_not_next_hop():
     first_stop = next(s for s in plan["stops"] if s["name"] == "first")
     assert abs(first_stop["gallons_purchased"] - 40.0) < 1e-6  # 400mi / 10mpg
     assert abs(first_stop["cost"] - 80.0) < 1e-6  # 40gal * $2.00
+    assert plan["num_stops"] == 1  # cheapest path only needs this one stop
 
 
 def test_detour_offset_counts_against_range_and_cost():
@@ -65,6 +72,8 @@ def test_detour_offset_counts_against_range_and_cost():
     assert plan["feasible"] is True
     assert [s["name"] for s in plan["stops"]] == ["near-offset-pricier"]
     assert abs(plan["total_fuel_cost"] - (490 / 10 * 2.10)) < 1e-6
+    assert plan["num_stops"] == 1
+    assert plan["total_detour_miles"] == 0.0  # the chosen station has offset 0
 
 
 def test_infeasible_gap_is_reported():
@@ -76,6 +85,8 @@ def test_infeasible_gap_is_reported():
     assert plan["stops"] == []
     assert "100.0" in plan["infeasible_reason"]
     assert "1200.0" in plan["infeasible_reason"]
+    assert plan["num_stops"] == 0
+    assert plan["avg_price_per_gallon"] == 0.0
 
 
 def test_multi_stop_cheapest_path():
@@ -93,3 +104,6 @@ def test_multi_stop_cheapest_path():
     # start->B (400mi @ $2) + B->C (450mi @ $2) = 80 + 90 = 170, cheaper than
     # any path that stops at the $4 station instead.
     assert abs(plan["total_fuel_cost"] - 170.0) < 1e-6
+    assert plan["num_stops"] == 2
+    assert abs(plan["avg_price_per_gallon"] - 2.00) < 1e-6
+    assert plan["total_detour_miles"] == 0.0

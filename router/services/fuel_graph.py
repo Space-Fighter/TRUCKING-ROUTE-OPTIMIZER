@@ -28,6 +28,8 @@ from dataclasses import dataclass, field
 
 from django.conf import settings
 
+from router.services import stop_metrics
+
 
 @dataclass
 class _Node:
@@ -132,10 +134,12 @@ def _find_gap(nodes, starting_range_miles):
 def solve(candidates, total_distance_miles, starting_range_miles):
     """Returns a dict: feasible, stops (list of station dicts with
     gallons_purchased + cost added, in visiting order), total_fuel_cost,
-    infeasible_reason.
+    infeasible_reason, plus num_stops/avg_price_per_gallon/total_detour_miles
+    (see stop_metrics.py).
     """
     if total_distance_miles <= starting_range_miles:
-        return {"feasible": True, "stops": [], "total_fuel_cost": 0.0, "infeasible_reason": None}
+        return {"feasible": True, "stops": [], "total_fuel_cost": 0.0, "infeasible_reason": None,
+                **stop_metrics.EMPTY}
 
     nodes = _build_nodes(candidates, total_distance_miles)
     adjacency = _build_edges(nodes, starting_range_miles)
@@ -152,6 +156,7 @@ def solve(candidates, total_distance_miles, starting_range_miles):
                 f"no station within the corridor connects mile {gap_start:.1f} "
                 f"to mile {gap_end:.1f} (gap of {gap_end - gap_start:.1f}mi exceeds range)"
             ),
+            **stop_metrics.EMPTY,
         }
 
     stops = []
@@ -165,4 +170,5 @@ def solve(candidates, total_distance_miles, starting_range_miles):
         stop["cost"] = gallons * b.price_per_gallon
         stops.append(stop)
 
-    return {"feasible": True, "stops": stops, "total_fuel_cost": total_cost, "infeasible_reason": None}
+    return {"feasible": True, "stops": stops, "total_fuel_cost": total_cost, "infeasible_reason": None,
+            **stop_metrics.compute(stops)}

@@ -1,3 +1,5 @@
+import time
+
 from django.conf import settings
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -5,7 +7,7 @@ from rest_framework.views import APIView
 
 from router.exceptions import UpstreamServiceError
 from router.serializers import RouteRequestSerializer
-from router.services import corridor, fuel_graph, geocoding, routing, station_store
+from router.services import baseline_graph, corridor, fuel_graph, geocoding, routing, station_store, stop_metrics
 
 
 def _in_us_bbox(lat, lon):
@@ -33,62 +35,99 @@ def _station_feature(stop):
 def index(request):
     return Response({
         "status": "ok",
-        "usage": "POST /api/route/ with {\"start\": \"City, ST\", \"finish\": \"City, ST\", \"starting_range_miles\": 500}",
+        "usage": "POST /api/route/ (or /api/route/baseline/) with "
+                 "{\"start\": \"City, ST\", \"finish\": \"City, ST\", \"starting_range_miles\": 500}",
+    })
+
+
+def _run_pipeline(data, solve):
+    """The full per-request pipeline, parameterized by which solver to run
+    (fuel_graph.solve or baseline_graph.solve). Each call does its own
+    independent geocode -> route -> corridor-filter -> solve -> (maybe)
+    second waypointed route -- no state or cache is shared between the two
+    endpoints beyond the dev-only on-disk cache both already use for
+    identical (start, finish) pairs, which doesn't care which solver asked.
+
+    Returns either a Response to return as-is (an error) or a dict with the
+    success payload (caller adds nothing further).
+    """
+    started = time.perf_counter()
+
+    try:
+        start_coord = geocoding.geocode(data["start"])
+        finish_coord = geocoding.geocode(data["finish"])
+    except UpstreamServiceError as exc:
+        return Response({"detail": str(exc)}, status=502)
+
+    if not _in_us_bbox(*start_coord):
+        return Response({"detail": f"'{data['start']}' is outside the continental USA"}, status=400)
+    if not _in_us_bbox(*finish_coord):
+        return Response({"detail": f"'{data['finish']}' is outside the continental USA"}, status=400)
+
+    try:
+        route = routing.get_route(start_coord, finish_coord)
+    except UpstreamServiceError as exc:
+        return Response({"detail": str(exc)}, status=502)
+
+    distance_miles = route["distance_miles"]
+    starting_range_miles = data["starting_range_miles"]
+    osrm_call_count = 1
+
+    if distance_miles <= starting_range_miles:
+        plan = {"feasible": True, "stops": [], "total_fuel_cost": 0.0, "infeasible_reason": None,
+                **stop_metrics.EMPTY}
+    else:
+        candidates = corridor.filter_candidates(
+            route["coordinates"], station_store.get_stations(), settings.CORRIDOR_WIDTH_MILES
+        )
+        plan = solve(candidates, distance_miles, starting_range_miles)
+
+    final_route_coordinates = route["coordinates"]
+    if plan["feasible"] and plan["stops"]:
+        waypoints = [start_coord] + [(s["lat"], s["lon"]) for s in plan["stops"]] + [finish_coord]
+        try:
+            final_route = routing.get_route_with_waypoints(waypoints)
+        except UpstreamServiceError as exc:
+            return Response({"detail": str(exc)}, status=502)
+        final_route_coordinates = final_route["coordinates"]
+        osrm_call_count = 2
+
+    elapsed_ms = (time.perf_counter() - started) * 1000
+
+    return Response({
+        "distance_miles": round(distance_miles, 1),
+        "route": {"type": "LineString", "coordinates": final_route_coordinates},
+        "fuel_stops": {
+            "type": "FeatureCollection",
+            "features": [_station_feature(s) for s in plan["stops"]],
+        },
+        "total_fuel_cost": round(plan["total_fuel_cost"], 2),
+        "feasible": plan["feasible"],
+        "infeasible_reason": plan["infeasible_reason"],
+        "num_stops": plan["num_stops"],
+        "avg_price_per_gallon": round(plan["avg_price_per_gallon"], 4),
+        "total_detour_miles": round(plan["total_detour_miles"], 2),
+        "elapsed_ms": round(elapsed_ms, 1),
+        "osrm_call_count": osrm_call_count,
     })
 
 
 class RouteView(APIView):
-    """POST /api/route/ — {start, finish, starting_range_miles?}"""
+    """POST /api/route/ — {start, finish, starting_range_miles?}. Cost-optimal
+    (Dijkstra) fuel-stop plan."""
 
     def post(self, request):
         serializer = RouteRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
+        return _run_pipeline(serializer.validated_data, fuel_graph.solve)
 
-        try:
-            start_coord = geocoding.geocode(data["start"])
-            finish_coord = geocoding.geocode(data["finish"])
-        except UpstreamServiceError as exc:
-            return Response({"detail": str(exc)}, status=502)
 
-        if not _in_us_bbox(*start_coord):
-            return Response({"detail": f"'{data['start']}' is outside the continental USA"}, status=400)
-        if not _in_us_bbox(*finish_coord):
-            return Response({"detail": f"'{data['finish']}' is outside the continental USA"}, status=400)
+class BaselineRouteView(APIView):
+    """POST /api/route/baseline/ — same request shape as RouteView, but
+    simulates a real driver's nearest-reachable-past-25%-trigger fuel stops
+    instead of the cost-optimal plan. See baseline_graph.py."""
 
-        try:
-            route = routing.get_route(start_coord, finish_coord)
-        except UpstreamServiceError as exc:
-            return Response({"detail": str(exc)}, status=502)
-
-        distance_miles = route["distance_miles"]
-        starting_range_miles = data["starting_range_miles"]
-
-        if distance_miles <= starting_range_miles:
-            plan = {"feasible": True, "stops": [], "total_fuel_cost": 0.0, "infeasible_reason": None}
-        else:
-            candidates = corridor.filter_candidates(
-                route["coordinates"], station_store.get_stations(), settings.CORRIDOR_WIDTH_MILES
-            )
-            plan = fuel_graph.solve(candidates, distance_miles, starting_range_miles)
-
-        final_route_coordinates = route["coordinates"]
-        if plan["feasible"] and plan["stops"]:
-            waypoints = [start_coord] + [(s["lat"], s["lon"]) for s in plan["stops"]] + [finish_coord]
-            try:
-                final_route = routing.get_route_with_waypoints(waypoints)
-            except UpstreamServiceError as exc:
-                return Response({"detail": str(exc)}, status=502)
-            final_route_coordinates = final_route["coordinates"]
-
-        return Response({
-            "distance_miles": round(distance_miles, 1),
-            "route": {"type": "LineString", "coordinates": final_route_coordinates},
-            "fuel_stops": {
-                "type": "FeatureCollection",
-                "features": [_station_feature(s) for s in plan["stops"]],
-            },
-            "total_fuel_cost": round(plan["total_fuel_cost"], 2),
-            "feasible": plan["feasible"],
-            "infeasible_reason": plan["infeasible_reason"],
-        })
+    def post(self, request):
+        serializer = RouteRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return _run_pipeline(serializer.validated_data, baseline_graph.solve)

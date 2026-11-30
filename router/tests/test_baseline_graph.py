@@ -1,0 +1,88 @@
+from router.services import baseline_graph
+
+
+def _candidate(distance, price, name="s", offset=0.0):
+    return {
+        "distance_into_trip_miles": distance,
+        "price_per_gallon": price,
+        "name": name,
+        "distance_from_route_miles": offset,
+    }
+
+
+def test_short_trip_needs_no_stops():
+    plan = baseline_graph.solve(candidates=[], total_distance_miles=300, starting_range_miles=500)
+    assert plan["feasible"] is True
+    assert plan["stops"] == []
+    assert plan["total_fuel_cost"] == 0.0
+    assert plan["num_stops"] == 0
+
+
+def test_ignores_reachable_station_before_the_25pct_trigger():
+    # Full 500mi tank -> trigger at 500 - 125 = 375mi. A station at 100mi is
+    # reachable but the driver isn't looking for gas yet; one at 400mi is past
+    # the trigger and should be taken instead.
+    candidates = [
+        _candidate(100, price=2.00, name="too-early"),
+        _candidate(400, price=2.00, name="past-trigger"),
+    ]
+    plan = baseline_graph.solve(candidates, total_distance_miles=900, starting_range_miles=500)
+    assert plan["feasible"] is True
+    assert [s["name"] for s in plan["stops"]] == ["past-trigger"]
+
+
+def test_picks_nearest_hop_regardless_of_price():
+    # Both candidates are past the trigger (375mi). "near" has a much higher
+    # price but a smaller detour-inclusive hop (400mi vs 408mi) -- the
+    # baseline must pick it anyway, proving the decision is purely distance,
+    # never price.
+    candidates = [
+        _candidate(400, price=5.00, name="near-higher-price", offset=0.0),
+        _candidate(398, price=1.00, name="far-offset-cheap", offset=10.0),
+    ]
+    plan = baseline_graph.solve(candidates, total_distance_miles=900, starting_range_miles=500)
+    assert plan["feasible"] is True
+    assert [s["name"] for s in plan["stops"]] == ["near-higher-price"]
+
+
+def test_multi_stop_trip():
+    # 1300mi trip, full tank. Needs at least two stops; each one should land
+    # past its own leg's trigger point and reset the range to full.
+    candidates = [
+        _candidate(400, price=3.00, name="first"),
+        _candidate(850, price=3.00, name="second"),
+    ]
+    plan = baseline_graph.solve(candidates, total_distance_miles=1300, starting_range_miles=500)
+    assert plan["feasible"] is True
+    assert [s["name"] for s in plan["stops"]] == ["first", "second"]
+    assert plan["num_stops"] == 2
+
+
+def test_infeasible_when_nothing_reachable_past_the_trigger():
+    # After the first stop (at 400mi, tank back to full 500), the only other
+    # candidate (420mi) is reachable but sits well before the next trigger
+    # point (400 + 375 = 775mi) -- a real driver wouldn't have stopped there
+    # yet, and nothing else exists before the tank runs out at mile 900.
+    candidates = [
+        _candidate(400, price=3.00, name="first"),
+        _candidate(420, price=3.00, name="too-early-for-leg-two"),
+    ]
+    plan = baseline_graph.solve(candidates, total_distance_miles=1500, starting_range_miles=500)
+    assert plan["feasible"] is False
+    assert plan["stops"] == []
+    assert "400.0" in plan["infeasible_reason"]
+
+
+def test_metrics_weighted_average_and_detour_total():
+    candidates = [
+        _candidate(400, price=2.00, name="a", offset=5.0),
+        _candidate(850, price=4.00, name="b", offset=1.0),
+    ]
+    plan = baseline_graph.solve(candidates, total_distance_miles=1200, starting_range_miles=500)
+    assert plan["feasible"] is True
+    assert plan["num_stops"] == 2
+    gallons_a = (400 + 5.0) / 10
+    gallons_b = ((850 - 400) + 1.0) / 10
+    expected_avg = (gallons_a * 2.00 + gallons_b * 4.00) / (gallons_a + gallons_b)
+    assert abs(plan["avg_price_per_gallon"] - expected_avg) < 1e-6
+    assert abs(plan["total_detour_miles"] - 6.0) < 1e-6
