@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
-import { Layers } from 'lucide-react'
+import { Layers, Columns2, Map as MapIcon } from 'lucide-react'
 
 const ACCENT = '#e08a3e'
 const ROUTE_COLOR = '#4285f4'
@@ -60,26 +60,166 @@ function FitBounds({ positions }) {
   useEffect(() => {
     if (!positions || positions.length === 0) return
     const bounds = L.latLngBounds(positions)
-    map.flyToBounds(bounds, { padding: [60, 60], duration: 1.1, easeLinearity: 0.25 })
+    let id2
+    const id1 = requestAnimationFrame(() => {
+      map.invalidateSize()
+      id2 = requestAnimationFrame(() => {
+        map.invalidateSize()
+        const size = map.getSize()
+        // Padding is capped relative to the pane's own size so a narrow split-view
+        // map doesn't lose most of its width to fixed 60px margins and zoom out
+        // far more aggressively than a full-width map would for the same route.
+        const padX = Math.min(60, size.x * 0.12)
+        const padY = Math.min(60, size.y * 0.12)
+        map.flyToBounds(bounds, { padding: [padX, padY], duration: 1.1, easeLinearity: 0.25 })
+      })
+    })
+    return () => {
+      cancelAnimationFrame(id1)
+      cancelAnimationFrame(id2)
+    }
   }, [positions, map])
   return null
 }
 
-function LayerToggle({ satellite, onToggle }) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className="absolute bottom-6 right-3 z-[500] flex items-center gap-2 rounded-xl bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow-[0_8px_24px_-6px_rgba(15,23,42,0.25)] ring-1 ring-border backdrop-blur-sm transition hover:bg-surface"
-    >
-      <Layers className="h-3.5 w-3.5 text-muted" />
-      {satellite ? 'Map' : 'Satellite'}
-    </button>
+function InvalidateOnResize() {
+  const map = useMap()
+  useEffect(() => {
+    const container = map.getContainer()
+    const ro = new ResizeObserver(() => map.invalidateSize())
+    ro.observe(container)
+    return () => ro.disconnect()
+  }, [map])
+  return null
+}
+
+function TileLayers({ satellite }) {
+  return satellite ? (
+    <>
+      <TileLayer
+        attribution="Tiles &copy; Esri"
+        url="https://server.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+      />
+      <TileLayer url="https://server.arcgisonline.com/arcgis/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}" />
+    </>
+  ) : (
+    <>
+      <TileLayer
+        attribution="Tiles &copy; Esri"
+        url="https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+      />
+      <TileLayer url="https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}" />
+    </>
   )
 }
 
-export default function MapView({ result, baselineResult }) {
-  const mapRef = useRef(null)
+function stopPopup(p, variant) {
+  return (
+    <Popup>
+      <div className="min-w-[180px] font-sans">
+        <p className="text-sm font-semibold text-ink">
+          {p.name} {variant === 'baseline' && <span className="text-[10px] font-normal text-muted">(baseline)</span>}
+        </p>
+        <p className="text-xs text-muted">{p.city}, {p.state}</p>
+        <div className="mt-2 space-y-1 text-xs text-muted">
+          <div className="flex justify-between">
+            <span>Price / gal</span>
+            <span className="font-medium text-ink">${p.price_per_gallon.toFixed(2)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Distance into trip</span>
+            <span className="font-medium text-ink">{p.distance_into_trip_miles} mi</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Cost at stop</span>
+            <span className="font-medium text-ink">${p.cost.toFixed(2)}</span>
+          </div>
+        </div>
+      </div>
+    </Popup>
+  )
+}
+
+function RouteLayer({ result, satellite, variant }) {
+  const isBaseline = variant === 'baseline'
+  const color = isBaseline ? BASELINE_COLOR : ROUTE_COLOR
+  const iconFn = isBaseline ? baselineStopIcon : stopIcon
+
+  const latlngs = useMemo(() => {
+    if (!result?.route?.coordinates) return []
+    return result.route.coordinates.map(([lon, lat]) => [lat, lon])
+  }, [result])
+
+  const stops = useMemo(() => result?.fuel_stops?.features ?? [], [result])
+
+  if (latlngs.length === 0) return null
+
+  const startLatLng = latlngs[0]
+  const finishLatLng = latlngs[latlngs.length - 1]
+
+  return (
+    <>
+      <Polyline
+        positions={latlngs}
+        pathOptions={{ color: '#ffffff', weight: isBaseline ? 7 : 8, opacity: satellite ? (isBaseline ? 0.7 : 0.85) : 0 }}
+      />
+      <Polyline
+        positions={latlngs}
+        pathOptions={
+          isBaseline
+            ? { color, weight: 4, opacity: 0.85, dashArray: '8 6' }
+            : { color, weight: 5, opacity: 0.9 }
+        }
+      />
+
+      {startLatLng && <Marker position={startLatLng} icon={pinIcon('#10b981', 'A')} />}
+      {finishLatLng && <Marker position={finishLatLng} icon={pinIcon(ACCENT, 'B')} />}
+
+      {stops.map((stop, i) => {
+        const [lon, lat] = stop.geometry.coordinates
+        return (
+          <Marker key={`${variant}-${i}`} position={[lat, lon]} icon={iconFn(i + 1)}>
+            {stopPopup(stop.properties, variant)}
+          </Marker>
+        )
+      })}
+    </>
+  )
+}
+
+function MapControls({ satellite, onToggleSatellite, splitView, onToggleSplitView }) {
+  return (
+    <div className="absolute bottom-6 right-3 z-[500] flex flex-col items-end gap-2">
+      <button
+        type="button"
+        onClick={onToggleSplitView}
+        className="flex items-center gap-2 rounded-xl bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow-[0_8px_24px_-6px_rgba(15,23,42,0.25)] ring-1 ring-border backdrop-blur-sm transition hover:bg-surface"
+      >
+        {splitView ? <MapIcon className="h-3.5 w-3.5 text-muted" /> : <Columns2 className="h-3.5 w-3.5 text-muted" />}
+        {splitView ? 'Single map' : 'Split view'}
+      </button>
+      <button
+        type="button"
+        onClick={onToggleSatellite}
+        className="flex items-center gap-2 rounded-xl bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow-[0_8px_24px_-6px_rgba(15,23,42,0.25)] ring-1 ring-border backdrop-blur-sm transition hover:bg-surface"
+      >
+        <Layers className="h-3.5 w-3.5 text-muted" />
+        {satellite ? 'Map' : 'Satellite'}
+      </button>
+    </div>
+  )
+}
+
+function PaneLabel({ children, colorClass }) {
+  return (
+    <div className="absolute left-3 top-3 z-[500] flex items-center gap-1.5 rounded-lg bg-surface/95 px-2.5 py-1 text-[11px] font-semibold text-ink shadow-sm ring-1 ring-border backdrop-blur-sm">
+      <span className={`h-2 w-2 rounded-full ${colorClass}`} />
+      {children}
+    </div>
+  )
+}
+
+export default function MapView({ result, baselineResult, splitView, onToggleSplitView }) {
   const [satellite, setSatellite] = useState(true)
 
   const routeLatLngs = useMemo(() => {
@@ -92,123 +232,57 @@ export default function MapView({ result, baselineResult }) {
     return baselineResult.route.coordinates.map(([lon, lat]) => [lat, lon])
   }, [baselineResult])
 
-  const stops = useMemo(() => result?.fuel_stops?.features ?? [], [result])
-  const baselineStops = useMemo(() => baselineResult?.fuel_stops?.features ?? [], [baselineResult])
-
   const combinedLatLngs = useMemo(
     () => [...routeLatLngs, ...baselineLatLngs],
     [routeLatLngs, baselineLatLngs]
   )
 
-  const startLatLng = routeLatLngs[0]
-  const finishLatLng = routeLatLngs[routeLatLngs.length - 1]
+  if (splitView) {
+    return (
+      <div className="relative flex h-full w-full">
+        <div className="relative h-full w-1/2 border-r border-border">
+          <PaneLabel colorClass="bg-accent">Optimal</PaneLabel>
+          <MapContainer center={[41.85, -97.0]} zoom={5} zoomControl={false} className="h-full w-full">
+            <TileLayers satellite={satellite} />
+            <RouteLayer result={result} satellite={satellite} variant="optimal" />
+            <InvalidateOnResize />
+            {routeLatLngs.length > 0 && <FitBounds positions={routeLatLngs} />}
+          </MapContainer>
+        </div>
+        <div className="relative h-full w-1/2">
+          <PaneLabel colorClass="bg-baseline">Baseline</PaneLabel>
+          <MapContainer center={[41.85, -97.0]} zoom={5} zoomControl={false} className="h-full w-full">
+            <TileLayers satellite={satellite} />
+            <RouteLayer result={baselineResult} satellite={satellite} variant="baseline" />
+            <InvalidateOnResize />
+            {baselineLatLngs.length > 0 && <FitBounds positions={baselineLatLngs} />}
+          </MapContainer>
+        </div>
+        <MapControls
+          satellite={satellite}
+          onToggleSatellite={() => setSatellite((s) => !s)}
+          splitView={splitView}
+          onToggleSplitView={onToggleSplitView}
+        />
+      </div>
+    )
+  }
 
   return (
-    <MapContainer
-      center={[41.85, -97.0]}
-      zoom={5}
-      ref={mapRef}
-      zoomControl={false}
-      className="h-full w-full"
-    >
-      {satellite ? (
-        <>
-          <TileLayer
-            attribution="Tiles &copy; Esri"
-            url="https://server.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-          />
-          <TileLayer url="https://server.arcgisonline.com/arcgis/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}" />
-        </>
-      ) : (
-        <>
-          <TileLayer
-            attribution="Tiles &copy; Esri"
-            url="https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
-          />
-          <TileLayer url="https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}" />
-        </>
-      )}
-
-      <LayerToggle satellite={satellite} onToggle={() => setSatellite((s) => !s)} />
-
-      {routeLatLngs.length > 0 && (
-        <>
-          <Polyline positions={routeLatLngs} pathOptions={{ color: '#ffffff', weight: 8, opacity: satellite ? 0.85 : 0 }} />
-          <Polyline positions={routeLatLngs} pathOptions={{ color: ROUTE_COLOR, weight: 5, opacity: 0.9 }} />
-          <FitBounds positions={combinedLatLngs} />
-
-          {startLatLng && <Marker position={startLatLng} icon={pinIcon('#10b981', 'A')} />}
-          {finishLatLng && <Marker position={finishLatLng} icon={pinIcon(ACCENT, 'B')} />}
-
-          {stops.map((stop, i) => {
-            const [lon, lat] = stop.geometry.coordinates
-            const p = stop.properties
-            return (
-              <Marker key={i} position={[lat, lon]} icon={stopIcon(i + 1)}>
-                <Popup>
-                  <div className="min-w-[180px] font-sans">
-                    <p className="text-sm font-semibold text-ink">{p.name}</p>
-                    <p className="text-xs text-muted">{p.city}, {p.state}</p>
-                    <div className="mt-2 space-y-1 text-xs text-muted">
-                      <div className="flex justify-between">
-                        <span>Price / gal</span>
-                        <span className="font-medium text-ink">${p.price_per_gallon.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Distance into trip</span>
-                        <span className="font-medium text-ink">{p.distance_into_trip_miles} mi</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Cost at stop</span>
-                        <span className="font-medium text-ink">${p.cost.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </Popup>
-              </Marker>
-            )
-          })}
-        </>
-      )}
-
-      {baselineLatLngs.length > 0 && (
-        <>
-          <Polyline positions={baselineLatLngs} pathOptions={{ color: '#ffffff', weight: 7, opacity: satellite ? 0.7 : 0 }} />
-          <Polyline
-            positions={baselineLatLngs}
-            pathOptions={{ color: BASELINE_COLOR, weight: 4, opacity: 0.85, dashArray: '8 6' }}
-          />
-
-          {baselineStops.map((stop, i) => {
-            const [lon, lat] = stop.geometry.coordinates
-            const p = stop.properties
-            return (
-              <Marker key={`b-${i}`} position={[lat, lon]} icon={baselineStopIcon(i + 1)}>
-                <Popup>
-                  <div className="min-w-[180px] font-sans">
-                    <p className="text-sm font-semibold text-ink">{p.name} <span className="text-[10px] font-normal text-muted">(baseline)</span></p>
-                    <p className="text-xs text-muted">{p.city}, {p.state}</p>
-                    <div className="mt-2 space-y-1 text-xs text-muted">
-                      <div className="flex justify-between">
-                        <span>Price / gal</span>
-                        <span className="font-medium text-ink">${p.price_per_gallon.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Distance into trip</span>
-                        <span className="font-medium text-ink">{p.distance_into_trip_miles} mi</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Cost at stop</span>
-                        <span className="font-medium text-ink">${p.cost.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </Popup>
-              </Marker>
-            )
-          })}
-        </>
-      )}
-    </MapContainer>
+    <div className="relative h-full w-full">
+      <MapContainer center={[41.85, -97.0]} zoom={5} zoomControl={false} className="h-full w-full">
+        <TileLayers satellite={satellite} />
+        <RouteLayer result={result} satellite={satellite} variant="optimal" />
+        <RouteLayer result={baselineResult} satellite={satellite} variant="baseline" />
+        <InvalidateOnResize />
+        {combinedLatLngs.length > 0 && <FitBounds positions={combinedLatLngs} />}
+      </MapContainer>
+      <MapControls
+        satellite={satellite}
+        onToggleSatellite={() => setSatellite((s) => !s)}
+        splitView={splitView}
+        onToggleSplitView={onToggleSplitView}
+      />
+    </div>
   )
 }
