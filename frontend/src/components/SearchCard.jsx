@@ -19,7 +19,7 @@ export default function SearchCard({ initial, onPlan, loading, error }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: 'easeOut' }}
       onSubmit={handleSubmit}
-      className="absolute left-4 top-4 z-[500] w-[320px] rounded-2xl bg-white/95 p-3.5 shadow-[0_12px_36px_-8px_rgba(15,23,42,0.22)] ring-1 ring-black/5 backdrop-blur-sm sm:w-[360px]"
+      className="absolute right-4 top-4 z-[500] w-[320px] rounded-2xl bg-white/95 p-3.5 shadow-[0_12px_36px_-8px_rgba(15,23,42,0.22)] ring-1 ring-black/5 backdrop-blur-sm sm:w-[360px]"
     >
       <div className="flex items-center gap-2 px-1 pb-2.5">
         <Search className="h-4 w-4 text-muted" />
