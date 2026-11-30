@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { motion } from 'framer-motion'
-import { AlertTriangle, FlaskConical, Loader2, ChevronRight } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, FlaskConical, Loader2, ChevronRight } from 'lucide-react'
 import { useBenchmarkRoutes } from '../lib/useBenchmarkRoutes.js'
 
 const BANDS = [
@@ -27,6 +27,23 @@ function pctSaved(route) {
   const b = costOf(route.baseline)
   if (o == null || b == null || b <= 0) return null
   return ((b - o) / b) * 100
+}
+
+// Both sides infeasible isn't the same story as only one side failing: an
+// infeasible baseline next to a feasible optimal is the result proving its
+// point, not a problem, while the reverse (baseline reached it, optimal
+// didn't) would mean the solver has a bug. Each gets its own distinct tag.
+function feasibilityTag(route) {
+  const optimalFeasible = route.optimal?.feasible !== false
+  const baselineFeasible = route.baseline?.feasible !== false
+  if (optimalFeasible && baselineFeasible) return null
+  if (optimalFeasible && !baselineFeasible) {
+    return { tone: 'good', label: 'optimal reached, baseline stuck' }
+  }
+  if (!optimalFeasible && baselineFeasible) {
+    return { tone: 'bad', label: 'optimal failed, baseline reached' }
+  }
+  return { tone: 'neutral', label: 'both infeasible' }
 }
 
 export default function TestsPanel({ onRerun }) {
@@ -76,7 +93,7 @@ export default function TestsPanel({ onRerun }) {
             <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted">{band.label}</p>
             <div className="flex flex-col gap-2">
               {bandRoutes.map((route, i) => {
-                const infeasible = route.optimal?.feasible === false || route.baseline?.feasible === false
+                const tag = feasibilityTag(route)
                 const saved = pctSaved(route)
                 return (
                   <motion.button
@@ -101,10 +118,18 @@ export default function TestsPanel({ onRerun }) {
                       </p>
                     </div>
 
-                    {infeasible ? (
-                      <span className="flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-500">
-                        <AlertTriangle className="h-3 w-3" />
-                        infeasible
+                    {tag ? (
+                      <span
+                        className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${
+                          tag.tone === 'good'
+                            ? 'bg-emerald-500/10 text-emerald-500'
+                            : tag.tone === 'bad'
+                              ? 'bg-red-500/10 text-red-500'
+                              : 'bg-amber-500/10 text-amber-500'
+                        }`}
+                      >
+                        {tag.tone === 'good' ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
+                        {tag.label}
                       </span>
                     ) : saved !== null ? (
                       <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-500">

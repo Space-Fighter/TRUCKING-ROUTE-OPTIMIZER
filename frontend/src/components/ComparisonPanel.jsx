@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react'
 
 const METRICS = [
   { key: 'total_fuel_cost', label: 'Fuel cost', format: (v) => `$${v.toFixed(2)}` },
@@ -64,12 +64,19 @@ function Column({ title, swatchClass, result, loading, error }) {
 }
 
 export default function ComparisonPanel({ optimal, baseline, baselineLoading, baselineError }) {
-  const bothFeasible = optimal?.feasible !== false && baseline?.feasible !== false
+  const haveBoth = Boolean(optimal) && Boolean(baseline) && !baselineLoading && !baselineError
+  const optimalFeasible = optimal?.feasible !== false
+  const baselineFeasible = baseline?.feasible !== false
+  const bothFeasible = optimalFeasible && baselineFeasible
+
   const savings =
-    bothFeasible && optimal && baseline && baseline.total_fuel_cost > 0
+    haveBoth && bothFeasible && baseline.total_fuel_cost > 0
       ? optimal.total_fuel_cost - baseline.total_fuel_cost
       : null
   const savingsPct = savings !== null ? (savings / baseline.total_fuel_cost) * 100 : null
+
+  const onlyOptimalFeasible = haveBoth && optimalFeasible && !baselineFeasible
+  const onlyBaselineFeasible = haveBoth && !optimalFeasible && baselineFeasible
 
   return (
     <div className="flex flex-col gap-2">
@@ -82,6 +89,21 @@ export default function ComparisonPanel({ optimal, baseline, baselineLoading, ba
           than the baseline.
         </p>
       )}
+
+      {onlyOptimalFeasible && (
+        <p className="flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-2 py-1.5 text-xs font-medium text-emerald-500">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+          Optimal reached the destination; the baseline driver got stuck short of it.
+        </p>
+      )}
+
+      {onlyBaselineFeasible && (
+        <p className="flex items-center gap-1.5 rounded-lg bg-red-500/10 px-2 py-1.5 text-xs font-medium text-red-500">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          Baseline reached the destination; the optimal solver didn't — worth investigating.
+        </p>
+      )}
+
       <div className="flex gap-2">
         <Column title="Optimal" swatchClass="bg-accent" result={optimal} />
         <Column title="Baseline" swatchClass="bg-baseline" result={baseline} loading={baselineLoading} error={baselineError} />
