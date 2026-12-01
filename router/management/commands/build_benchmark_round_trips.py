@@ -11,7 +11,7 @@ from django.core.management.base import BaseCommand
 
 from router.exceptions import UpstreamServiceError
 from router.management.commands.build_benchmark_routes import HUB_CITIES
-from router.services import baseline_graph, fuel_graph, geocoding, route_geometry, station_store
+from router.services import baseline_graph, fuel_graph, geocoding, route_geometry, routing, station_store
 from router.services.trip_chaining import run_chained_trip
 
 REPEATS = (1, 2, 4, 6)
@@ -121,10 +121,12 @@ class Command(BaseCommand):
 
     def _build_trip(self, kind, repeats, chain, starting_range, trip_id, coords, stations, route_store):
         optimal, distance = run_chained_trip(
-            chain, coords, starting_range, fuel_graph.solve, stations=stations
+            chain, coords, starting_range, fuel_graph.solve, stations=stations,
+            route_fn=routing.get_route_with_waypoints,
         )
         baseline, _ = run_chained_trip(
-            chain, coords, starting_range, baseline_graph.solve, stations=stations
+            chain, coords, starting_range, baseline_graph.solve, stations=stations,
+            route_fn=routing.get_route_with_waypoints,
         )
         for side in (optimal, baseline):
             for route_id, line in side.pop("_routes").items():
