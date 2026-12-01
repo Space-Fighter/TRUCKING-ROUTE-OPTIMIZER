@@ -68,6 +68,7 @@ class Command(BaseCommand):
 
         stations = station_store.get_stations()
         self.route_memo = {}
+        self.candidate_memo = {}
         route_store, trips = {}, []
         # Partial-fuel copies duplicate the same city pair; x1/x2/x4/x6
         # scenarios are generated once from the full-tank source entries.
@@ -129,10 +130,12 @@ class Command(BaseCommand):
         optimal, distance = run_chained_trip(
             chain, coords, starting_range, fuel_graph.solve, stations=stations,
             route_fn=routing.get_route_with_waypoints, route_cache=self.route_memo,
+            candidate_cache=self.candidate_memo,
         )
         baseline, _ = run_chained_trip(
             chain, coords, starting_range, baseline_graph.solve, stations=stations,
             route_fn=routing.get_route_with_waypoints, route_cache=self.route_memo,
+            candidate_cache=self.candidate_memo,
         )
         for side in (optimal, baseline):
             for route_id, line in side.pop("_routes").items():

@@ -24,7 +24,8 @@ def _station_feature(stop):
     }
 
 
-def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=None, stations=None, route_cache=None):
+def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=None, stations=None,
+                     route_cache=None, candidate_cache=None):
     """Run each city pair independently, carrying remaining fuel between legs.
 
     ``route_fn`` is injectable for tests. Calls are memoized by the complete
@@ -33,6 +34,7 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
     route_fn = route_fn or routing._request_route
     stations = station_store.get_stations() if stations is None else stations
     route_cache = route_cache if route_cache is not None else {}
+    candidate_cache = candidate_cache if candidate_cache is not None else {}
     routes = {}
     calls = 0
 
@@ -57,9 +59,12 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
     for (start, finish), base in zip(zip(cities, cities[1:]), base_routes):
         try:
             distance = base["distance_miles"]
-            candidates = corridor.filter_candidates(
-                base["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES
-            )
+            candidate_key = tuple((round(lon, 6), round(lat, 6)) for lon, lat in base["coordinates"])
+            if candidate_key not in candidate_cache:
+                candidate_cache[candidate_key] = corridor.filter_candidates(
+                    base["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES
+                )
+            candidates = candidate_cache[candidate_key]
             final_candidates = candidates
             plan = solve(candidates, distance, range_left)
             final = base
