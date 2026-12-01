@@ -24,7 +24,7 @@ def _station_feature(stop):
     }
 
 
-def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=None, stations=None):
+def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=None, stations=None, route_cache=None):
     """Run each city pair independently, carrying remaining fuel between legs.
 
     ``route_fn`` is injectable for tests. Calls are memoized by the complete
@@ -32,7 +32,8 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
     """
     route_fn = route_fn or routing._request_route
     stations = station_store.get_stations() if stations is None else stations
-    route_cache, routes = {}, {}
+    route_cache = route_cache if route_cache is not None else {}
+    routes = {}
     calls = 0
 
     def get_route(points):

@@ -67,8 +67,14 @@ class Command(BaseCommand):
             time.sleep(0.2)
 
         stations = station_store.get_stations()
+        self.route_memo = {}
         route_store, trips = {}, []
-        pairs = [e for e in one_way if e["distance_miles"] > 500]
+        # Partial-fuel copies duplicate the same city pair; x1/x2/x4/x6
+        # scenarios are generated once from the full-tank source entries.
+        pairs = [
+            e for e in one_way
+            if e["distance_miles"] > 500 and e.get("starting_range_miles", 500) == 500
+        ]
         for pair in pairs:
             a, b = pair["start"], pair["finish"]
             for repeats in REPEATS:
@@ -122,11 +128,11 @@ class Command(BaseCommand):
     def _build_trip(self, kind, repeats, chain, starting_range, trip_id, coords, stations, route_store):
         optimal, distance = run_chained_trip(
             chain, coords, starting_range, fuel_graph.solve, stations=stations,
-            route_fn=routing.get_route_with_waypoints,
+            route_fn=routing.get_route_with_waypoints, route_cache=self.route_memo,
         )
         baseline, _ = run_chained_trip(
             chain, coords, starting_range, baseline_graph.solve, stations=stations,
-            route_fn=routing.get_route_with_waypoints,
+            route_fn=routing.get_route_with_waypoints, route_cache=self.route_memo,
         )
         for side in (optimal, baseline):
             for route_id, line in side.pop("_routes").items():
