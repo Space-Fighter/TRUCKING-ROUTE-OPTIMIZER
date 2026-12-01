@@ -53,10 +53,10 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
     }
     range_left = starting_range_miles
     base_routes = [get_route([coords[a], coords[b]]) for a, b in zip(cities, cities[1:])]
-    total_distance = sum(route["distance_miles"] for route in base_routes)
+    total_distance = 0.0
     gallons_total = cost_total = 0.0
     final_candidates = []
-    for (start, finish), base in zip(zip(cities, cities[1:]), base_routes):
+    for leg_index, ((start, finish), base) in enumerate(zip(zip(cities, cities[1:]), base_routes)):
         try:
             distance = base["distance_miles"]
             candidate_key = tuple((round(lon, 6), round(lat, 6)) for lon, lat in base["coordinates"])
@@ -75,6 +75,7 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
                     plan["stops"], final["leg_miles"], range_left
                 ))
                 plan["total_detour_miles"] = final["distance_miles"] - distance
+            total_distance += final["distance_miles"]
             warning = stop_metrics.fuel_warning_for_legs(final["leg_miles"], range_left)
             feasible = plan["feasible"]
             end_range = None
@@ -110,6 +111,9 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
             range_left = end_range
         except UpstreamServiceError:
             raise
+
+    if not side["feasible"]:
+        total_distance += sum(route["distance_miles"] for route in base_routes[leg_index + 1:])
 
     if side["feasible"]:
         end_coord = coords[cities[-1]]
