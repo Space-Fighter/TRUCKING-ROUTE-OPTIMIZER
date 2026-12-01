@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 532" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="900" height="532" rx="12" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">The optimizer: stations become a graph, Dijkstra finds the cheapest path</text>
+  <text x="450" y="50" text-anchor="middle" font-size="12" fill="#6b7280">Illustrative 700-mile trip, full tank. An arrow means "reachable on one tank" (≤ 490 mi: 500 mi range minus a 10 mi reserve).</text>
+
+  <!-- reachable edges (grey arcs above) x = 70 + mile*1.1 -->
+  <g fill="none" stroke="#cbd5e1" stroke-width="1.6">
+    <path d="M70 250 Q169 175 268 250"/>
+    <path d="M70 250 Q213 150 356 250"/>
+    <path d="M70 250 Q306 90 543 250"/>
+    <path d="M268 250 Q312 215 356 250"/>
+    <path d="M268 250 Q405 160 543 250"/>
+    <path d="M268 250 Q477 110 686 250"/>
+    <path d="M356 250 Q449 190 543 250"/>
+    <path d="M356 250 Q521 150 686 250"/>
+    <path d="M543 250 Q614 205 686 250"/>
+    <path d="M543 250 Q691 160 840 250"/>
+    <path d="M686 250 Q763 200 840 250"/>
+  </g>
+  <!-- optimal path -->
+  <g fill="none" stroke="#059669" stroke-width="4">
+    <path d="M70 250 Q213 150 356 250"/>
+    <path d="M356 250 Q598 110 840 250"/>
+  </g>
+  <text x="213" y="190" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">26 gal × $2.90 = $75.40</text>
+  <text x="598" y="168" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">440 mi → finish: $0 (fuel was bought at S2)</text>
+
+  <!-- baseline path below -->
+  <g fill="none" stroke="#d97706" stroke-width="3" stroke-dasharray="7 5">
+    <path d="M70 314 Q306 430 543 314"/>
+    <path d="M543 314 Q691 410 840 314"/>
+  </g>
+  <text x="306" y="404" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">baseline: drives 375 mi, then takes the next station (S3)</text>
+  <text x="306" y="420" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">43 gal × $3.30 = $141.90</text>
+
+  <!-- axis + nodes -->
+  <line x1="70" y1="256" x2="840" y2="256" stroke="#2563eb" stroke-width="3"/>
+  <g font-size="12" text-anchor="middle">
+    <circle cx="70" cy="256" r="10" fill="#111827"/><text x="70" y="290" font-weight="700">Start</text><text x="70" y="305" fill="#6b7280">mile 0</text>
+    <circle cx="268" cy="256" r="10" fill="#6b7280"/><text x="268" y="290" font-weight="700">S1 $3.40</text><text x="268" y="305" fill="#6b7280">mile 180</text>
+    <circle cx="356" cy="256" r="10" fill="#059669"/><text x="356" y="290" font-weight="700" fill="#065f46">S2 $2.90</text><text x="356" y="305" fill="#6b7280">mile 260</text>
+    <circle cx="543" cy="256" r="10" fill="#d97706"/><text x="543" y="290" font-weight="700" fill="#92400e">S3 $3.30</text><text x="543" y="305" fill="#6b7280">mile 430</text>
+    <circle cx="686" cy="256" r="10" fill="#6b7280"/><text x="686" y="290" font-weight="700">S4 $2.80</text><text x="686" y="305" fill="#6b7280">mile 560</text>
+    <circle cx="840" cy="256" r="10" fill="#111827"/><text x="840" y="290" font-weight="700">Finish</text><text x="840" y="305" fill="#6b7280">mile 700</text>
+  </g>
+
+  <g font-size="12" fill="#111827">
+    <rect x="20" y="438" width="860" height="80" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="36" y="459"><tspan font-weight="700">Arrow cost</tspan> = (miles driven, incl. the station's detour) ÷ 10 mpg × price <tspan font-weight="700">at the station you arrive at</tspan> (you refill there to full). Arriving at Finish costs $0.</text>
+    <text x="36" y="479"><tspan font-weight="700">Dijkstra</tspan> = the classic shortest-path algorithm, with dollars instead of miles: it finds the path from Start to Finish with the lowest total cost.</text>
+    <text x="36" y="499">Real routes have ~150 candidate stations and thousands of arrows; the solve takes ~10–25 ms and needs <tspan font-weight="700">no network calls</tspan>.</text>
+  </g>
+</svg>

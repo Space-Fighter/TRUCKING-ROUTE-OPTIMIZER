@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 412" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="900" height="412" rx="12" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">Latitude, longitude, and turning degrees into miles</text>
+
+  <!-- globe -->
+  <g fill="none" stroke="#93c5fd" stroke-width="1.5">
+    <circle cx="190" cy="215" r="140" fill="#eff6ff" stroke="#2563eb"/>
+    <ellipse cx="190" cy="215" rx="140" ry="22"/>
+    <ellipse cx="190" cy="125" rx="107" ry="16" stroke="#d97706" stroke-width="2.5"/>
+    <ellipse cx="190" cy="94" rx="70" ry="10"/>
+    <ellipse cx="190" cy="215" rx="70" ry="140"/>
+    <ellipse cx="190" cy="215" rx="122" ry="140"/>
+    <line x1="190" y1="75" x2="190" y2="355"/>
+  </g>
+  <circle cx="190" cy="75" r="4" fill="#111827"/><text x="190" y="66" text-anchor="middle" font-size="12" fill="#111827">North Pole</text>
+  <text x="190" y="248" text-anchor="middle" font-size="12" fill="#1e3a8a">equator (0°)</text>
+  <text x="305" y="120" font-size="12" font-weight="700" fill="#92400e">40°N</text>
+  <text x="190" y="380" text-anchor="middle" font-size="12" fill="#374151">lines of longitude (north–south) meet at the poles,</text>
+  <text x="190" y="395" text-anchor="middle" font-size="12" fill="#374151">so they get closer together as you go north</text>
+
+  <g font-size="13" fill="#111827">
+    <text x="380" y="78" font-weight="700">Latitude</text><text x="460" y="78">= degrees north of the equator (up/down)</text>
+    <text x="380" y="100" font-weight="700">Longitude</text><text x="460" y="100">= degrees east/west (left/right)</text>
+
+    <rect x="380" y="118" width="500" height="58" rx="8" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="396" y="141">1° of latitude ≈ <tspan font-weight="700">69.1 mi</tspan> everywhere   (Earth radius 3,958.8 mi × π/180)</text>
+    <text x="396" y="163">1° of longitude ≈ <tspan font-weight="700">69.1 × cos(latitude)</tspan> mi   (shrinks going north)</text>
+
+    <text x="396" y="202" font-weight="700">Latitude</text><text x="560" y="202" font-weight="700">1° of longitude</text>
+    <line x1="390" y1="210" x2="740" y2="210" stroke="#d1d5db"/>
+    <text x="396" y="230">25° (Miami)</text><text x="560" y="230">62.6 mi</text>
+    <text x="396" y="252">35° (Amarillo)</text><text x="560" y="252">56.6 mi</text>
+    <text x="396" y="274" fill="#92400e" font-weight="700">40° (Indianapolis)</text><text x="560" y="274" fill="#92400e" font-weight="700">52.9 mi</text>
+    <text x="396" y="296">47° (Spokane)</text><text x="560" y="296">47.1 mi</text>
+
+    <rect x="380" y="316" width="500" height="72" rx="8" fill="#ecfdf5" stroke="#059669"/>
+    <text x="396" y="338" font-weight="700" fill="#065f46">Flat-map trick (used for every distance check)</text>
+    <text x="396" y="358">Over one short road segment (≈ 2–6 mi), treat the Earth as flat:</text>
+    <text x="396" y="378">x = Δlongitude × 69.1 × cos(segment's mid-latitude),   y = Δlatitude × 69.1</text>
+  </g>
+</svg>

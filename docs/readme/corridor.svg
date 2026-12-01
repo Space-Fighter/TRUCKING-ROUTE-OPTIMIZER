@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="900" height="400" rx="12" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">The 8-mile corridor: which stations count as "on the route"</text>
+
+  <!-- corridor band: 40px each side = 8 mi -->
+  <polyline points="60,250 200,200 340,230 480,150 620,170 760,110 850,130" fill="none" stroke="#fde68a" stroke-width="80" stroke-linejoin="round" stroke-linecap="round" opacity="0.75"/>
+  <polyline points="60,250 200,200 340,230 480,150 620,170 760,110 850,130" fill="none" stroke="#2563eb" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="#2563eb"><circle cx="60" cy="250" r="4"/><circle cx="200" cy="200" r="4"/><circle cx="340" cy="230" r="4"/><circle cx="480" cy="150" r="4"/><circle cx="620" cy="170" r="4"/><circle cx="760" cy="110" r="4"/><circle cx="850" cy="130" r="4"/></g>
+  <text x="60" y="282" text-anchor="middle" font-size="12" fill="#1e3a8a">Start</text>
+  <text x="850" y="162" text-anchor="middle" font-size="12" fill="#1e3a8a">Finish</text>
+
+  <!-- inside stations -->
+  <g fill="#059669"><circle cx="270" cy="240" r="7"/><circle cx="420" cy="215" r="7"/><circle cx="560" cy="140" r="7"/><circle cx="700" cy="165" r="7"/></g>
+  <!-- outside stations -->
+  <g stroke="#9ca3af" stroke-width="3">
+    <path d="M294 304 l12 12 M306 304 l-12 12"/><path d="M534 54 l12 12 M546 54 l-12 12"/>
+    <path d="M144 134 l12 12 M156 134 l-12 12"/><path d="M774 214 l12 12 M786 214 l-12 12"/>
+  </g>
+
+  <!-- perpendicular for station at 420,215, foot at 406.8,191.8 -->
+  <line x1="420" y1="215" x2="406.8" y2="191.8" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 3"/>
+  <circle cx="406.8" cy="191.8" r="3.5" fill="#dc2626"/>
+  <line x1="430" y1="222" x2="470" y2="262" stroke="#6b7280"/>
+  <text x="474" y="270" font-size="12" fill="#991b1b">shortest (perpendicular) distance</text>
+  <text x="474" y="285" font-size="12" fill="#991b1b">to the route line: 5.3 mi ≤ 8 → keep</text>
+
+  <!-- scale -->
+  <line x1="845" y1="210" x2="845" y2="250" stroke="#92400e" stroke-width="2"/>
+  <line x1="838" y1="210" x2="852" y2="210" stroke="#92400e" stroke-width="2"/><line x1="838" y1="250" x2="852" y2="250" stroke="#92400e" stroke-width="2"/>
+  <text x="832" y="234" text-anchor="end" font-size="12" fill="#92400e">8 mi</text>
+
+  <g font-size="13" fill="#111827">
+    <rect x="20" y="330" width="860" height="56" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+    <circle cx="44" cy="352" r="7" fill="#059669"/><text x="58" y="357">within 8 mi of the line → candidate</text>
+    <path d="M300 346 l12 12 M312 346 l-12 12" stroke="#9ca3af" stroke-width="3"/><text x="322" y="357">farther than 8 mi → ignored</text>
+    <circle cx="560" cy="352" r="4" fill="#2563eb"/><text x="572" y="357">OSRM point (road = chain of straight pieces)</text>
+    <text x="40" y="377" fill="#6b7280" font-size="12">For every station we ask: what is the shortest distance from it to any segment of the route? The next diagrams show how.</text>
+  </g>
+</svg>

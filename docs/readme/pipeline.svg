@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 270" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="900" height="270" rx="12" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">What one POST /api/route/ request does</text>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker></defs>
+  <g font-size="12" fill="#111827">
+    <rect x="10" y="60" width="132" height="120" rx="10" fill="#f3f4f6" stroke="#9ca3af"/>
+    <text x="76" y="84" text-anchor="middle" font-weight="700">1. Geocode</text>
+    <text x="76" y="106" text-anchor="middle">Nominatim turns</text>
+    <text x="76" y="122" text-anchor="middle">"Chicago, IL" into</text>
+    <text x="76" y="138" text-anchor="middle">latitude, longitude</text>
+    <text x="76" y="162" text-anchor="middle" fill="#6b7280">start + finish</text>
+
+    <rect x="157" y="60" width="132" height="120" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="223" y="84" text-anchor="middle" font-weight="700">2. OSRM call 1</text>
+    <text x="223" y="106" text-anchor="middle">road route</text>
+    <text x="223" y="122" text-anchor="middle">start → finish:</text>
+    <text x="223" y="138" text-anchor="middle">a line of points</text>
+    <text x="223" y="162" text-anchor="middle" fill="#6b7280">+ distance in miles</text>
+
+    <rect x="304" y="60" width="132" height="120" rx="10" fill="#fef3c7" stroke="#d97706"/>
+    <text x="370" y="84" text-anchor="middle" font-weight="700">3. Corridor filter</text>
+    <text x="370" y="106" text-anchor="middle">keep stations</text>
+    <text x="370" y="122" text-anchor="middle">≤ 8 mi from the line</text>
+    <text x="370" y="138" text-anchor="middle">(grid speed-up)</text>
+    <text x="370" y="162" text-anchor="middle" fill="#6b7280">7,512 → ~150</text>
+
+    <rect x="451" y="60" width="132" height="120" rx="10" fill="#d1fae5" stroke="#059669"/>
+    <text x="517" y="84" text-anchor="middle" font-weight="700">4. Solver</text>
+    <text x="517" y="106" text-anchor="middle">Dijkstra picks the</text>
+    <text x="517" y="122" text-anchor="middle">cheapest sequence</text>
+    <text x="517" y="138" text-anchor="middle">of fuel stops</text>
+    <text x="517" y="162" text-anchor="middle" fill="#6b7280">no network calls</text>
+
+    <rect x="598" y="60" width="132" height="120" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="664" y="84" text-anchor="middle" font-weight="700">5. OSRM call 2</text>
+    <text x="664" y="106" text-anchor="middle">one request with</text>
+    <text x="664" y="122" text-anchor="middle">every stop as a</text>
+    <text x="664" y="138" text-anchor="middle">waypoint</text>
+    <text x="664" y="162" text-anchor="middle" fill="#6b7280">skipped if 0 stops</text>
+
+    <rect x="745" y="60" width="145" height="120" rx="10" fill="#ede9fe" stroke="#7c3aed"/>
+    <text x="817" y="84" text-anchor="middle" font-weight="700">6. Final bill</text>
+    <text x="817" y="106" text-anchor="middle">reprice each stop</text>
+    <text x="817" y="122" text-anchor="middle">with real road miles,</text>
+    <text x="817" y="138" text-anchor="middle">add destination top-up</text>
+    <text x="817" y="162" text-anchor="middle" fill="#6b7280">JSON response</text>
+  </g>
+  <g stroke="#6b7280" stroke-width="2" marker-end="url(#a)">
+    <line x1="142" y1="120" x2="155" y2="120"/><line x1="289" y1="120" x2="302" y2="120"/>
+    <line x1="436" y1="120" x2="449" y2="120"/><line x1="583" y1="120" x2="596" y2="120"/>
+    <line x1="730" y1="120" x2="743" y2="120"/>
+  </g>
+  <g font-size="12" font-weight="700" fill="#374151">
+    <path d="M14 200 v8 h271 v-8" fill="none" stroke="#9ca3af"/><text x="150" y="228" text-anchor="middle">§4.1 Main route</text>
+    <path d="M308 200 v8 h124 v-8" fill="none" stroke="#9ca3af"/><text x="370" y="228" text-anchor="middle">§4.2 Stations</text>
+    <path d="M455 200 v8 h271 v-8" fill="none" stroke="#9ca3af"/><text x="590" y="228" text-anchor="middle">§4.3 Optimizer + OSRM calls</text>
+    <path d="M749 200 v8 h137 v-8" fill="none" stroke="#9ca3af"/><text x="817" y="228" text-anchor="middle">§4.4 Final cost</text>
+  </g>
+  <text x="450" y="256" text-anchor="middle" font-size="12" fill="#6b7280">External calls per request: 2 geocodes + 1 or 2 OSRM route calls. Steps 3, 4 and 6 run locally.</text>
+</svg>

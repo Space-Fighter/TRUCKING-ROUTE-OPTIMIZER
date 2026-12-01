@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="900" height="400" rx="12" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">Station matching cost per route (average of the 44 benchmark routes)</text>
+  <text x="450" y="50" text-anchor="middle" font-size="12" fill="#6b7280">Same laptop, same stations, same routes, same 8-mile rule. Bars are to scale.</text>
+
+  <g font-size="13" fill="#111827">
+    <text x="30" y="88" font-weight="700">Distance calculations per route</text>
+    <text x="250" y="118" text-anchor="end">Brute force</text>
+    <rect x="262" y="104" width="520" height="20" rx="3" fill="#dc2626"/>
+    <text x="790" y="119">2,413,059</text>
+    <text x="250" y="146" text-anchor="end">Route-box pre-filter (old)</text>
+    <rect x="262" y="132" width="50.2" height="20" rx="3" fill="#d97706"/>
+    <text x="320" y="147">232,772</text>
+    <text x="250" y="174" text-anchor="end" font-weight="700">Grid (shipped)</text>
+    <rect x="262" y="160" width="2" height="20" fill="#059669"/>
+    <text x="272" y="175" font-weight="700" fill="#065f46">896  (~2,700× fewer than brute force)</text>
+
+    <text x="30" y="222" font-weight="700">Time per route</text>
+    <text x="250" y="252" text-anchor="end">Brute force</text>
+    <rect x="262" y="238" width="520" height="20" rx="3" fill="#dc2626"/>
+    <text x="790" y="253">3,575 ms</text>
+    <text x="250" y="280" text-anchor="end">Route-box pre-filter (old)</text>
+    <rect x="262" y="266" width="48.1" height="20" rx="3" fill="#d97706"/>
+    <text x="318" y="281">331 ms</text>
+    <text x="250" y="308" text-anchor="end" font-weight="700">Grid (shipped)</text>
+    <rect x="262" y="294" width="2" height="20" fill="#059669"/>
+    <text x="272" y="309" font-weight="700" fill="#065f46">5.4 ms  (~660× faster than brute force, ~60× faster than old)</text>
+  </g>
+  <rect x="20" y="334" width="860" height="52" rx="10" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text x="450" y="356" text-anchor="middle" font-size="13" fill="#065f46" font-weight="700">Identical output: 0 differences in candidates or distances on 74 real routes (3 widths) and 300 random routes.</text>
+  <text x="450" y="376" text-anchor="middle" font-size="12" fill="#065f46">Whole benchmark (44 routes): brute force 157 s → grid 0.24 s.</text>
+</svg>

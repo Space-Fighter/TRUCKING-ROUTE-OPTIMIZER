@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="900" height="360" rx="12" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">Per-stop numbers: distance into trip, detour, gallons, average price</text>
+
+  <!-- route -->
+  <line x1="60" y1="170" x2="840" y2="170" stroke="#2563eb" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="60" cy="170" r="8" fill="#111827"/><text x="60" y="200" text-anchor="middle" font-size="12" fill="#374151">Start (mile 0)</text>
+  <circle cx="840" cy="170" r="8" fill="#111827"/><text x="840" y="200" text-anchor="middle" font-size="12" fill="#374151">Finish</text>
+
+  <!-- station -->
+  <circle cx="400" cy="98" r="10" fill="#059669"/>
+  <text x="418" y="94" font-size="13" font-weight="700" fill="#065f46">Station S, $2.93/gal</text>
+  <line x1="400" y1="108" x2="400" y2="168" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/>
+  <rect x="393" y="163" width="7" height="7" fill="none" stroke="#dc2626"/>
+  <text x="410" y="140" font-size="12" fill="#991b1b">distance_from_route_miles = 3 mi</text>
+  <text x="410" y="155" font-size="12" fill="#991b1b">(the detour, straight line)</text>
+
+  <path d="M60 222 v8 h340 v-8" fill="none" stroke="#374151"/>
+  <text x="230" y="250" text-anchor="middle" font-size="12" fill="#111827">distance_into_trip_miles = 249 mi</text>
+  <text x="230" y="266" text-anchor="middle" font-size="11" fill="#6b7280">(where S's perpendicular foot lands on the route)</text>
+
+  <g font-size="12" fill="#111827">
+    <rect x="20" y="286" width="420" height="62" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="34" y="308" font-weight="700">Fuel bought at S (tank filled back to full)</text>
+    <text x="34" y="328">miles driven = 249 + 3 = 252 → 25.2 gal × $2.93 = $73.84</text>
+    <text x="34" y="342" fill="#6b7280" font-size="11">detour charged once, to the station it leads to</text>
+
+    <rect x="460" y="286" width="420" height="62" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="474" y="308" font-weight="700">avg_price_per_gallon, weighted by gallons</text>
+    <text x="474" y="328">(25.1×2.929 + 13.7×2.976 + 3.0×2.999) ÷ 41.8 = $2.949</text>
+    <text x="474" y="342" fill="#6b7280" font-size="11">a 3-gal top-off counts less than a 25-gal fill</text>
+  </g>
+</svg>

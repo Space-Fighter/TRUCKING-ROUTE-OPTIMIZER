@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="900" height="560" rx="12" fill="#ffffff"/>
+<text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">Why the grid never misses a station (it is exact, not an approximation)</text>
+<rect x="100" y="70" width="100" height="100" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="100" y="170" width="100" height="100" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="100" y="270" width="100" height="100" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="100" y="370" width="100" height="100" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="200" y="70" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="200" y="170" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="200" y="270" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="200" y="370" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="300" y="70" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="300" y="170" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="300" y="270" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="300" y="370" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="400" y="70" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="400" y="170" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="400" y="270" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="400" y="370" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="500" y="70" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="500" y="170" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="500" y="270" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="500" y="370" width="100" height="100" fill="#fde68a" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="600" y="70" width="100" height="100" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="600" y="170" width="100" height="100" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="600" y="270" width="100" height="100" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="600" y="370" width="100" height="100" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<line x1="260" y1="330" x2="540" y2="170" stroke="#93c5fd" stroke-width="120" stroke-linecap="round" opacity="0.45"/>
+<rect x="200" y="110" width="400" height="280" fill="none" stroke="#d97706" stroke-width="2.5" stroke-dasharray="8 5"/>
+<rect x="260" y="170" width="280" height="160" fill="none" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="260" y1="330" x2="540" y2="170" stroke="#2563eb" stroke-width="5" stroke-linecap="round"/>
+<circle cx="260" cy="330" r="6" fill="#2563eb"/><text x="246" y="335" text-anchor="end" font-size="14" font-weight="700" fill="#1e3a8a">A</text>
+<circle cx="540" cy="170" r="6" fill="#2563eb"/><text x="552" y="162" font-size="14" font-weight="700" fill="#1e3a8a">B</text>
+<line x1="540" y1="170" x2="540" y2="110" stroke="#d97706" stroke-width="2"/>
+<text x="548" y="144.0" font-size="12" font-weight="700" fill="#92400e">+8 mi</text>
+<line x1="540" y1="300" x2="600" y2="300" stroke="#d97706" stroke-width="2"/>
+<text x="570.0" y="294" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">+8 mi</text>
+<line x1="414.0" y1="242.0" x2="436.3" y2="281.1" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 3"/>
+<circle cx="436.3" cy="281.1" r="7" fill="#059669"/><text x="448.3" y="295.1" font-size="13" font-weight="700" fill="#065f46">P: 6 mi away</text>
+<circle cx="650" cy="380" r="7" fill="#9ca3af"/><text x="662" y="385" font-size="13" font-weight="700" fill="#4b5563">Q</text>
+<g font-size="13" fill="#111827">
+<rect x="20" y="486" width="860" height="62" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+<text x="36" y="508"><tspan fill="#93c5fd" font-weight="700">blue zone</tspan> = every point within 8 mi of A→B.   <tspan fill="#6b7280">grey dashed</tspan> = box around A→B.   <tspan fill="#d97706" font-weight="700">orange dashed</tspan> = that box grown by 8 mi on every side.</text>
+<text x="36" y="530">The blue zone always fits inside the orange box, so A→B is filed under every <tspan fill="#b45309" font-weight="700">yellow square</tspan> the orange box touches.</text>
+</g>
+<g font-size="13" fill="#111827">
+<rect x="720" y="70" width="165" height="400" rx="10" fill="#ffffff" stroke="#e5e7eb"/>
+<text x="732" y="92" font-weight="700">Follow the logic</text>
+<text x="732" y="110">If P is within 8 mi</text>
+<text x="732" y="128">of A→B, P is inside</text>
+<text x="732" y="146">the blue zone</text>
+<text x="732" y="164">→ inside the orange box</text>
+<text x="732" y="182">→ in a yellow square</text>
+<text x="732" y="200">→ that square lists A→B</text>
+<text x="732" y="218">→ A→B gets measured.</text>
+<text x="732" y="236"></text>
+<text x="732" y="254" font-weight="700">Q's square is white:</text>
+<text x="732" y="272">no segment is within</text>
+<text x="732" y="290">8 mi of anything in it,</text>
+<text x="732" y="308">so Q is skipped with</text>
+<text x="732" y="326">zero calculations.</text>
+<text x="732" y="344"></text>
+<text x="732" y="362" font-weight="700">Real sizes</text>
+<text x="732" y="380">square: 0.25° ≈ 17 mi</text>
+<text x="732" y="398">tall, 13 mi wide (40°N)</text>
+<text x="732" y="416">grow: 8 ÷ 69.1 = 0.116°</text>
+<text x="732" y="434">up/down, 0.151° sideways</text>
+<text x="732" y="452">at 40°N, plus 1% margin</text>
+</g>
+</svg>

@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect width="900" height="560" rx="12" fill="#ffffff"/>
+<text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">Approach 1: brute force  vs  Approach 2: grid squares</text>
+<rect x="15" y="50" width="425" height="365" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+<text x="227" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#991b1b">Brute force: every station × every segment</text>
+<line x1="60" y1="112" x2="80.0" y2="305.0" stroke="#fca5a5" stroke-width="1.2"/>
+<line x1="60" y1="112" x2="160.0" y2="290.0" stroke="#fca5a5" stroke-width="1.2"/>
+<line x1="60" y1="112" x2="240.0" y2="260.0" stroke="#fca5a5" stroke-width="1.2"/>
+<line x1="60" y1="112" x2="320.0" y2="225.0" stroke="#fca5a5" stroke-width="1.2"/>
+<line x1="60" y1="112" x2="392.5" y2="200.0" stroke="#fca5a5" stroke-width="1.2"/>
+<polyline points="40,330 120,280 200,300 280,220 360,230 425,170" fill="none" stroke="#2563eb" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="125" cy="258" r="4.5" fill="#059669"/>
+<circle cx="178" cy="276" r="4.5" fill="#059669"/>
+<circle cx="280" cy="115" r="4.5" fill="#9ca3af"/>
+<circle cx="35" cy="346" r="4.5" fill="#059669"/>
+<circle cx="134" cy="165" r="4.5" fill="#9ca3af"/>
+<circle cx="428" cy="236" r="4.5" fill="#9ca3af"/>
+<circle cx="365" cy="238" r="4.5" fill="#059669"/>
+<circle cx="286" cy="140" r="4.5" fill="#9ca3af"/>
+<circle cx="284" cy="355" r="4.5" fill="#9ca3af"/>
+<circle cx="239" cy="317" r="4.5" fill="#9ca3af"/>
+<circle cx="299" cy="114" r="4.5" fill="#9ca3af"/>
+<circle cx="333" cy="272" r="4.5" fill="#9ca3af"/>
+<circle cx="151" cy="104" r="4.5" fill="#9ca3af"/>
+<circle cx="376" cy="237" r="4.5" fill="#059669"/>
+<circle cx="318" cy="359" r="4.5" fill="#9ca3af"/>
+<circle cx="316" cy="371" r="4.5" fill="#9ca3af"/>
+<circle cx="188" cy="335" r="4.5" fill="#9ca3af"/>
+<circle cx="208" cy="376" r="4.5" fill="#9ca3af"/>
+<circle cx="382" cy="124" r="4.5" fill="#9ca3af"/>
+<circle cx="84" cy="160" r="4.5" fill="#9ca3af"/>
+<circle cx="416" cy="226" r="4.5" fill="#9ca3af"/>
+<circle cx="281" cy="185" r="4.5" fill="#9ca3af"/>
+<circle cx="233" cy="211" r="4.5" fill="#9ca3af"/>
+<circle cx="170" cy="271" r="4.5" fill="#059669"/>
+<circle cx="264" cy="366" r="4.5" fill="#9ca3af"/>
+<circle cx="303" cy="374" r="4.5" fill="#9ca3af"/>
+<circle cx="373" cy="392" r="4.5" fill="#9ca3af"/>
+<circle cx="299" cy="144" r="4.5" fill="#9ca3af"/>
+<circle cx="374" cy="384" r="4.5" fill="#9ca3af"/>
+<circle cx="392" cy="266" r="4.5" fill="#9ca3af"/>
+<circle cx="316" cy="158" r="4.5" fill="#9ca3af"/>
+<circle cx="363" cy="267" r="4.5" fill="#9ca3af"/>
+<circle cx="144" cy="114" r="4.5" fill="#9ca3af"/>
+<circle cx="372" cy="392" r="4.5" fill="#9ca3af"/>
+<circle cx="65" cy="335" r="4.5" fill="#059669"/>
+<circle cx="194" cy="140" r="4.5" fill="#9ca3af"/>
+<circle cx="148" cy="326" r="4.5" fill="#9ca3af"/>
+<circle cx="379" cy="108" r="4.5" fill="#9ca3af"/>
+<circle cx="276" cy="108" r="4.5" fill="#9ca3af"/>
+<circle cx="317" cy="194" r="4.5" fill="#9ca3af"/>
+<circle cx="382" cy="389" r="4.5" fill="#9ca3af"/>
+<circle cx="232" cy="395" r="4.5" fill="#9ca3af"/>
+<circle cx="154" cy="118" r="4.5" fill="#9ca3af"/>
+<circle cx="270" cy="104" r="4.5" fill="#9ca3af"/>
+<circle cx="109" cy="217" r="4.5" fill="#9ca3af"/>
+<circle cx="274" cy="142" r="4.5" fill="#9ca3af"/>
+<circle cx="69" cy="313" r="4.5" fill="#059669"/>
+<circle cx="194" cy="292" r="4.5" fill="#059669"/>
+<circle cx="239" cy="266" r="4.5" fill="#059669"/>
+<circle cx="326" cy="229" r="4.5" fill="#059669"/>
+<circle cx="410" cy="182" r="4.5" fill="#059669"/>
+<circle cx="60" cy="112" r="7" fill="#dc2626"/>
+<rect x="70" y="82" width="215" height="34" rx="4" fill="#ffffff" opacity="0.9"/>
+<text x="74" y="96" font-size="12" fill="#991b1b">even this far-away station is</text>
+<text x="74" y="110" font-size="12" fill="#991b1b">measured against all 5 segments</text>
+<rect x="455" y="50" width="430" height="365" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+<text x="670" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#065f46">Grid: look only in the station's own square</text>
+<rect x="465" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="465" y="125" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="465" y="165" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="465" y="205" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="465" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="465" y="285" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="465" y="325" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="465" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="505" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="505" y="125" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="505" y="165" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="505" y="205" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="505" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="505" y="285" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="505" y="325" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="505" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="545" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="545" y="125" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="545" y="165" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="545" y="205" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="545" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="545" y="285" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="545" y="325" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="545" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="585" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="585" y="125" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="585" y="165" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="585" y="205" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="585" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="585" y="285" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="585" y="325" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="585" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="625" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="625" y="125" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="625" y="165" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="625" y="205" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="625" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="625" y="285" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="625" y="325" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="625" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="665" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="665" y="125" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="665" y="165" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="665" y="205" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="665" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="665" y="285" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="665" y="325" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="665" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="705" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="705" y="125" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="705" y="165" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="705" y="205" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="705" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="705" y="285" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="705" y="325" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="705" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="745" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="745" y="125" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="745" y="165" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="745" y="205" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="745" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="745" y="285" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="745" y="325" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="745" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="785" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="785" y="125" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="785" y="165" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="785" y="205" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="785" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="785" y="285" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="785" y="325" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="785" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="825" y="85" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="825" y="125" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="825" y="165" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="825" y="205" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="825" y="245" width="40" height="40" fill="#fde68a" stroke="#d1d5db"/>
+<rect x="825" y="285" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="825" y="325" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<rect x="825" y="365" width="40" height="40" fill="#ffffff" stroke="#d1d5db"/>
+<polyline points="485,330 565,280 645,300 725,220 805,230 870,170" fill="none" stroke="#2563eb" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="570" cy="258" r="4.5" fill="#059669"/>
+<circle cx="623" cy="276" r="4.5" fill="#059669"/>
+<circle cx="725" cy="115" r="4.5" fill="#d1d5db"/>
+<circle cx="480" cy="346" r="4.5" fill="#059669"/>
+<circle cx="579" cy="165" r="4.5" fill="#d1d5db"/>
+<circle cx="810" cy="238" r="4.5" fill="#059669"/>
+<circle cx="731" cy="140" r="4.5" fill="#d1d5db"/>
+<circle cx="729" cy="355" r="4.5" fill="#d97706"/>
+<circle cx="684" cy="317" r="4.5" fill="#d97706"/>
+<circle cx="744" cy="114" r="4.5" fill="#d1d5db"/>
+<circle cx="778" cy="272" r="4.5" fill="#d97706"/>
+<circle cx="596" cy="104" r="4.5" fill="#d1d5db"/>
+<circle cx="821" cy="237" r="4.5" fill="#059669"/>
+<circle cx="763" cy="359" r="4.5" fill="#d97706"/>
+<circle cx="761" cy="371" r="4.5" fill="#d1d5db"/>
+<circle cx="633" cy="335" r="4.5" fill="#d97706"/>
+<circle cx="653" cy="376" r="4.5" fill="#d1d5db"/>
+<circle cx="827" cy="124" r="4.5" fill="#d1d5db"/>
+<circle cx="529" cy="160" r="4.5" fill="#d1d5db"/>
+<circle cx="861" cy="226" r="4.5" fill="#d97706"/>
+<circle cx="726" cy="185" r="4.5" fill="#d97706"/>
+<circle cx="678" cy="211" r="4.5" fill="#d97706"/>
+<circle cx="615" cy="271" r="4.5" fill="#059669"/>
+<circle cx="709" cy="366" r="4.5" fill="#d1d5db"/>
+<circle cx="748" cy="374" r="4.5" fill="#d1d5db"/>
+<circle cx="818" cy="392" r="4.5" fill="#d1d5db"/>
+<circle cx="744" cy="144" r="4.5" fill="#d1d5db"/>
+<circle cx="819" cy="384" r="4.5" fill="#d1d5db"/>
+<circle cx="837" cy="266" r="4.5" fill="#d97706"/>
+<circle cx="761" cy="158" r="4.5" fill="#d97706"/>
+<circle cx="808" cy="267" r="4.5" fill="#d97706"/>
+<circle cx="589" cy="114" r="4.5" fill="#d1d5db"/>
+<circle cx="817" cy="392" r="4.5" fill="#d1d5db"/>
+<circle cx="510" cy="335" r="4.5" fill="#059669"/>
+<circle cx="639" cy="140" r="4.5" fill="#d1d5db"/>
+<circle cx="593" cy="326" r="4.5" fill="#d97706"/>
+<circle cx="824" cy="108" r="4.5" fill="#d1d5db"/>
+<circle cx="721" cy="108" r="4.5" fill="#d1d5db"/>
+<circle cx="762" cy="194" r="4.5" fill="#d97706"/>
+<circle cx="827" cy="389" r="4.5" fill="#d1d5db"/>
+<circle cx="677" cy="395" r="4.5" fill="#d1d5db"/>
+<circle cx="599" cy="118" r="4.5" fill="#d1d5db"/>
+<circle cx="715" cy="104" r="4.5" fill="#d1d5db"/>
+<circle cx="554" cy="217" r="4.5" fill="#d1d5db"/>
+<circle cx="719" cy="142" r="4.5" fill="#d1d5db"/>
+<circle cx="514" cy="313" r="4.5" fill="#059669"/>
+<circle cx="639" cy="292" r="4.5" fill="#059669"/>
+<circle cx="684" cy="266" r="4.5" fill="#059669"/>
+<circle cx="771" cy="229" r="4.5" fill="#059669"/>
+<circle cx="855" cy="182" r="4.5" fill="#059669"/>
+<g font-size="13" fill="#111827">
+<rect x="15" y="448" width="425" height="98" rx="10" fill="#fef2f2" stroke="#fecaca"/>
+<text x="30" y="470" font-weight="700">Per route (average of our 44 benchmark routes):</text>
+<text x="30" y="492">7,512 stations × ~321 segments</text>
+<text x="30" y="514" font-weight="700" fill="#991b1b">≈ 2.41 million distance calculations</text>
+<text x="30" y="534" fill="#4b5563" font-size="12">simple and obviously correct, but slow in Python</text>
+<rect x="455" y="448" width="430" height="98" rx="10" fill="#ecfdf5" stroke="#a7f3d0"/>
+<text x="470" y="470"><tspan fill="#d97706">■</tspan> square next to the route: lists the few segments near it</text>
+<text x="470" y="492"><tspan fill="#9ca3af">■</tspan> empty square: station skipped with zero calculations</text>
+<text x="470" y="514" font-weight="700" fill="#065f46">≈ 900 distance calculations per route</text>
+<text x="470" y="534" fill="#4b5563" font-size="12">same formula, same answers, ~2,700× fewer calculations</text>
+</g>
+<g font-size="12" fill="#374151"><circle cx="40" cy="396" r="0" />
+</g>
+<g font-size="12" fill="#374151">
+<circle cx="480" cy="432" r="4.5" fill="#059669"/><text x="490" y="436">kept (≤ 8 mi)</text>
+<circle cx="585" cy="432" r="4.5" fill="#d97706"/><text x="595" y="436">checked, too far</text>
+<circle cx="705" cy="432" r="4.5" fill="#d1d5db"/><text x="715" y="436">skipped instantly</text>
+</g>
+</svg>

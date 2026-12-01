@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="900" height="440" rx="12" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">Distance from a station P to one road segment A→B (foot of the perpendicular)</text>
+
+  <!-- panel 1 -->
+  <g transform="translate(15,0)">
+    <rect x="0" y="50" width="280" height="190" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="140" y="72" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Foot lands on the segment</text>
+    <line x1="40" y1="200" x2="250" y2="200" stroke="#2563eb" stroke-width="4"/>
+    <circle cx="40" cy="200" r="5" fill="#2563eb"/><circle cx="250" cy="200" r="5" fill="#2563eb"/>
+    <text x="40" y="224" text-anchor="middle" font-size="13" fill="#1e3a8a">A</text><text x="250" y="224" text-anchor="middle" font-size="13" fill="#1e3a8a">B</text>
+    <circle cx="120" cy="110" r="7" fill="#059669"/><text x="132" y="106" font-size="13" fill="#065f46">P</text>
+    <line x1="120" y1="117" x2="120" y2="198" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/>
+    <rect x="120" y="190" width="9" height="9" fill="none" stroke="#dc2626"/>
+    <circle cx="120" cy="200" r="4" fill="#dc2626"/><text x="120" y="224" text-anchor="middle" font-size="13" fill="#991b1b">C</text>
+    <text x="140" y="140" font-size="12" fill="#991b1b">distance = |PC|</text>
+    <text x="140" y="156" font-size="12" fill="#374151">t = 0.38 (38% of A→B)</text>
+  </g>
+  <!-- panel 2 -->
+  <g transform="translate(310,0)">
+    <rect x="0" y="50" width="280" height="190" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="140" y="72" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Foot falls before A</text>
+    <line x1="0" y1="200" x2="40" y2="200" stroke="#9ca3af" stroke-width="2" stroke-dasharray="3 4"/>
+    <line x1="70" y1="200" x2="250" y2="200" stroke="#2563eb" stroke-width="4"/>
+    <circle cx="70" cy="200" r="5" fill="#2563eb"/><circle cx="250" cy="200" r="5" fill="#2563eb"/>
+    <text x="70" y="224" text-anchor="middle" font-size="13" fill="#1e3a8a">A = C</text><text x="250" y="224" text-anchor="middle" font-size="13" fill="#1e3a8a">B</text>
+    <circle cx="25" cy="115" r="7" fill="#059669"/><text x="37" y="111" font-size="13" fill="#065f46">P</text>
+    <line x1="30" y1="121" x2="68" y2="196" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/>
+    <text x="96" y="140" font-size="12" fill="#374151">t would be negative,</text>
+    <text x="96" y="156" font-size="12" fill="#374151">so clamp t = 0 → C = A</text>
+    <text x="96" y="172" font-size="12" fill="#991b1b">distance = |PA|</text>
+  </g>
+  <!-- panel 3 -->
+  <g transform="translate(605,0)">
+    <rect x="0" y="50" width="280" height="190" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+    <text x="140" y="72" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Foot falls after B</text>
+    <line x1="30" y1="200" x2="210" y2="200" stroke="#2563eb" stroke-width="4"/>
+    <line x1="240" y1="200" x2="280" y2="200" stroke="#9ca3af" stroke-width="2" stroke-dasharray="3 4"/>
+    <circle cx="30" cy="200" r="5" fill="#2563eb"/><circle cx="210" cy="200" r="5" fill="#2563eb"/>
+    <text x="30" y="224" text-anchor="middle" font-size="13" fill="#1e3a8a">A</text><text x="210" y="224" text-anchor="middle" font-size="13" fill="#1e3a8a">B = C</text>
+    <circle cx="255" cy="115" r="7" fill="#059669"/><text x="232" y="111" font-size="13" fill="#065f46" text-anchor="end">P</text>
+    <line x1="250" y1="121" x2="212" y2="196" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/>
+    <text x="40" y="140" font-size="12" fill="#374151">t would be above 1,</text>
+    <text x="40" y="156" font-size="12" fill="#374151">so clamp t = 1 → C = B</text>
+    <text x="40" y="172" font-size="12" fill="#991b1b">distance = |PB|</text>
+  </g>
+
+  <g font-size="13" fill="#111827">
+    <rect x="15" y="256" width="870" height="170" rx="10" fill="#eff6ff" stroke="#2563eb"/>
+    <text x="35" y="280" font-weight="700">The maths (all in miles, after the flat-map trick)</text>
+    <text x="35" y="304">1.  t = ((P − A) · (B − A)) ÷ |B − A|²</text>
+    <text x="400" y="304" fill="#4b5563">dot product: how far along A→B the foot lands (0 = at A, 1 = at B)</text>
+    <text x="35" y="326">2.  t = min(1, max(0, t))</text>
+    <text x="400" y="326" fill="#4b5563">keep the foot on the segment (the road ends at A and B)</text>
+    <text x="35" y="348">3.  C = A + t × (B − A)</text>
+    <text x="400" y="348" fill="#4b5563">the foot of the perpendicular</text>
+    <text x="35" y="370">4.  distance = √((Px − Cx)² + (Py − Cy)²)</text>
+    <text x="400" y="370" fill="#4b5563">Pythagoras</text>
+    <text x="35" y="392">5.  distance into trip = miles from Start to A + t × length(A→B)</text>
+    <text x="35" y="414" font-weight="700" fill="#1e3a8a">A route is a chain of segments: a station's distance to the route is the smallest result over its segments. Keep it if ≤ 8 mi.</text>
+  </g>
+</svg>
