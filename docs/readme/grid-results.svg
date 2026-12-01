@@ -8,7 +8,7 @@
     <text x="250" y="118" text-anchor="end">Brute force</text>
     <rect x="262" y="104" width="520" height="20" rx="3" fill="#dc2626"/>
     <text x="790" y="119">2,413,059</text>
-    <text x="250" y="146" text-anchor="end">Route-box pre-filter (old)</text>
+    <text x="250" y="146" text-anchor="end">Bounding-box filter (old)</text>
     <rect x="262" y="132" width="50.2" height="20" rx="3" fill="#d97706"/>
     <text x="320" y="147">232,772</text>
     <text x="250" y="174" text-anchor="end" font-weight="700">Grid (shipped)</text>
@@ -19,7 +19,7 @@
     <text x="250" y="252" text-anchor="end">Brute force</text>
     <rect x="262" y="238" width="520" height="20" rx="3" fill="#dc2626"/>
     <text x="790" y="253">3,575 ms</text>
-    <text x="250" y="280" text-anchor="end">Route-box pre-filter (old)</text>
+    <text x="250" y="280" text-anchor="end">Bounding-box filter (old)</text>
     <rect x="262" y="266" width="48.1" height="20" rx="3" fill="#d97706"/>
     <text x="318" y="281">331 ms</text>
     <text x="250" y="308" text-anchor="end" font-weight="700">Grid (shipped)</text>

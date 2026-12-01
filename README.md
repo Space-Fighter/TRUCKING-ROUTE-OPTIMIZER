@@ -138,19 +138,139 @@ Rule: a station is a candidate if its **shortest (perpendicular) straight-line d
 
 ![Perpendicular](docs/readme/perpendicular.svg)
 
-**Two approaches we explored.** The route is simplified to at most 400 points (≈ 320 segments). There are 7,512 stations.
+**Formulas used** (R = 3,958.8 miles, the Earth's radius; angles in radians inside sin and cos):
 
-- **Brute force:** measure every station against every segment, about 2.4 million calculations per route. Correct, but slow in Python.
-- **Grid (shipped):**
-  1. Cover the map with squares of 0.25° (about 17 × 13 miles).
-  2. File each road segment under every square that its box, grown by 8 miles, touches.
-  3. For each station, look up its own square. Measure it only against the segments filed there. If the square is empty, skip the station.
+1. **Miles per degree.** $1^\circ = R \cdot \frac{\pi}{180} \approx 69.1$ miles of latitude. One degree of longitude is $69.1 \cdot \cos(\text{latitude})$ miles.
+2. **Road length between two points** (haversine, used to measure miles along the route):
 
-  **The grid does not decide which stations are kept.** It only skips work that cannot matter. The same perpendicular formula still decides.
+   $$d = 2R \cdot \arcsin\sqrt{\sin^2\frac{\Delta\varphi}{2} + \cos\varphi_1 \cos\varphi_2 \sin^2\frac{\Delta\lambda}{2}}$$
 
-![Brute force vs grid](docs/readme/brute-vs-grid.svg)
+   where $\varphi$ is latitude and $\lambda$ is longitude. Adding these up point by point gives each road point's cumulative mileage.
+3. **Flat-map conversion for one segment.** Take the segment's midpoint ($\varphi_0, \lambda_0$) as the origin:
 
-**Why the grid is exact.** Any point within 8 miles of a segment lies inside that segment's grown box. Every square the box touches lists the segment, so a nearby station always gets measured against it. We add a 1% margin for rounding.
+   $$x = (\lambda - \lambda_0)\cdot\frac{\pi}{180}\cdot R \cdot \cos\varphi_0, \qquad y = (\varphi - \varphi_0)\cdot\frac{\pi}{180}\cdot R$$
+
+   After this, A, B and the station P are points on a flat plane, measured in miles.
+4. **Foot of the perpendicular from station P to segment AB:**
+
+   $$t = \frac{(P - A)\cdot(B - A)}{\lvert B - A \rvert^2}, \qquad t \leftarrow \min(1, \max(0, t)), \qquad C = A + t\,(B - A)$$
+
+5. **Distance from the station to the segment** (Pythagoras):
+
+   $$\text{distance} = \lvert P - C \rvert = \sqrt{(P_x - C_x)^2 + (P_y - C_y)^2}$$
+
+   Over the whole road, a station's distance is the smallest value over all the segments it's measured against. It's a candidate if that's ≤ 8 miles.
+6. **Distance into the trip** (where the station sits along the route):
+
+   $$\text{distance\_into\_trip} = \text{miles}(A) + t \cdot \big(\text{miles}(B) - \text{miles}(A)\big)$$
+
+7. **Grid square of a point:** $\text{row} = \lfloor \text{lat} / 0.25 \rfloor$, $\text{col} = \lfloor \text{lon} / 0.25 \rfloor$.
+8. **How much a segment's box is grown** before it's filed into squares:
+
+   $$\Delta\text{lat} = \frac{8}{69.1} \times 1.01 \approx 0.117^\circ, \qquad \Delta\text{lon} = \frac{8}{69.1 \cdot \cos(\text{mid-latitude})} \times 1.01$$
+
+9. **Work done:** brute force = (number of stations) × (number of segments). The bounding box = (stations inside the box) × (number of segments). The grid = the sum, over the stations not skipped, of the segments filed in each station's square.
+
+**Three approaches we tried.** All three answer the same question, for every station: *what is the shortest distance from this station to the road, and is it 8 miles or less?* They give exactly the same candidates. The only difference is **which pieces of road each station is measured against**, and so how much work is done.
+
+Inputs, for a typical route:
+- **The road.** OSRM returns thousands of points. We keep at most 400 of them, which gives about **320 straight pieces (segments)**. Each point also keeps its real cumulative mileage from the full route.
+- **The stations.** **7,512** of them, at 3,794 distinct locations, because many share a city centre. Each distinct location is measured once.
+- **One distance check** = the perpendicular-distance calculation shown above, for one station against one segment.
+
+![Three methods](docs/readme/three-methods.svg)
+
+#### Approach 1: brute force (exhaustive search)
+
+Measure every station against every segment, and keep the closest result.
+
+```text
+for each station S:                                  # 7,512 stations
+    best = infinity
+    for each segment G of the road:                  # ~320 segments
+        d, along = perpendicular_distance(S, G)      # the formula above
+        if d < best:
+            best, best_along = d, along
+    if best <= 8 miles:
+        keep S as a candidate, with distance_from_route = best
+                                    and distance_into_trip = best_along
+sort candidates by distance_into_trip
+```
+
+- **Work:** 7,512 × ~320 ≈ **2.4 million distance checks** per route, about **3.6 s**.
+- **Upside:** simple and obviously correct, so it's our reference answer.
+- **Downside:** almost all of that work is wasted. A station in Maine is measured against every segment of a Texas route.
+
+#### Approach 2: bounding-box filter (the first fix)
+
+Draw one rectangle around the whole route, grow it by 8 miles on every side, and skip every station outside it. The rectangle is aligned with north–south and east–west, also called an axis-aligned bounding box (AABB). Stations inside the rectangle are still measured against **every** segment.
+
+```text
+box = smallest rectangle containing every road point
+grow box by 8 miles on every side                    # in degrees: see "Why the grid is exact" below
+
+for each station S:
+    if S is outside box:
+        skip S                                       # 0 distance checks
+        continue
+    (same as brute force: measure S against every segment, keep the closest)
+    if best <= 8 miles:
+        keep S as a candidate
+```
+
+- **Work:** about **233,000 distance checks**, **331 ms** per route. That's 10× better than brute force.
+- **Weakness:** the box is one rectangle for the whole trip. On a long diagonal route, like Spokane → Knoxville, it covers half the country. Thousands of stations end up inside the box but hundreds of miles from the road, and each one is still measured against every segment.
+
+#### Approach 3: uniform grid spatial index, also called spatial hashing (shipped)
+
+Use many small boxes instead of one big one. The map is covered by a fixed grid of squares. Each segment is filed under the squares near it, and each station is measured only against the segments filed in **its own square**.
+
+```text
+# Step 1: build the grid from the road (done once per request, ~320 segments)
+SQUARE = 0.25 degrees                                # about 17 miles tall, 13 miles wide at 40°N
+grid = empty map: square -> list of segment numbers
+
+for each segment G (numbered in order along the road):
+    box = smallest rectangle containing G's two end points
+    grow box by 8 miles on every side, plus 1% safety margin
+    for each square that box touches:
+        grid[square].append(G)
+
+# Step 2: check each station only against the segments in its own square
+for each station S:
+    square = the square S sits in                    # one quick lookup
+    nearby = grid[square]
+    if nearby is empty:
+        skip S                                       # no road within 8 miles: 0 distance checks
+        continue
+    best = infinity
+    for each segment G in nearby:                    # usually just a handful
+        d, along = perpendicular_distance(S, G)
+        if d < best:
+            best, best_along = d, along
+    if best <= 8 miles:
+        keep S as a candidate
+sort candidates by distance_into_trip
+```
+
+- **Work:** about **896 distance checks**, **5.4 ms** per route. That's **~660× faster than brute force** and ~60× faster than the bounding box.
+- **Why it's fast:** almost every station sits in a square with no road nearby, so it's skipped after one lookup. Stations next to the road check only the few segments that pass close by.
+- **What it doesn't change:** the grid never decides which stations are kept. It only skips work that can't matter. The same perpendicular-distance formula, with the same 8-mile rule, still decides. That's why the candidates and their distances are identical to brute force.
+
+Code: `router/services/corridor.py`.
+- `_build_segment_grid` is Step 1.
+- `_grid_cell` finds a point's square.
+- `_project_near` measures a station against only the listed segments.
+- `filter_candidates` runs Step 2.
+
+**Why the grid is exact (never misses a station).** Suppose a station is within 8 miles of some segment. Then it must lie inside that segment's box grown by 8 miles. That grown box touches the station's square, so the segment was filed under that square, and the station gets measured against it.
+
+The growing is done in degrees:
+- **Up and down:** 8 ÷ 69.1 ≈ **0.116°** of latitude.
+- **Sideways:** 8 ÷ (69.1 × cos(latitude)) of longitude, which is **0.151°** at 40°N. A degree of longitude is shorter further north, so the box grows wider there.
+- **Plus 1%,** so rounding errors at the edge can't drop a segment.
+
+Filing a segment under one extra square costs one extra check; missing one would lose a candidate.
 
 ![Grid exact](docs/readme/grid-exact.svg)
 
@@ -159,7 +279,7 @@ Rule: a station is a candidate if its **shortest (perpendicular) straight-line d
 | Per route (44 benchmark routes) | Distance calculations | Time |
 |---|---|---|
 | Brute force | 2,413,059 | 3,575 ms |
-| Old version (route bounding box, then every segment) | 232,772 | 331 ms |
+| Bounding-box filter (first fix) | 232,772 | 331 ms |
 | **Grid** | **896** | **5.4 ms** |
 
 ![Grid results](docs/readme/grid-results.svg)
