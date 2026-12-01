@@ -182,6 +182,10 @@ export default function PerformancePanel() {
     for (const pct of savedValues) addHistogram(pct, type === 'one_way' ? 'fair' : 'count')
     for (const point of scatterUnfairData) addHistogram(point.pct, 'unfair')
     const histData = Object.entries(histogram).map(([bucket, values]) => ({ bucket: `${bucket}–${Number(bucket) + bucketSize}%`, ...values, sort: Number(bucket) })).sort((a, b) => a.sort - b.sort)
+    const scatterPcts = [...scatterData, ...scatterUnfairData].map((point) => point.pct)
+    const scatterYDomain = scatterPcts.length
+      ? [Math.min(-10, Math.floor(Math.min(...scatterPcts) / 10) * 10), Math.max(10, Math.ceil(Math.max(...scatterPcts) / 10) * 10)]
+      : [-10, 10]
 
     return {
       avgPct: selectedSummary?.mean_pct_saved ?? average(savedValues),
@@ -191,6 +195,7 @@ export default function PerformancePanel() {
       infeasibleBaseline,
       scatterData,
       scatterUnfairData,
+      scatterYDomain,
       byBand,
       histData,
     }
@@ -214,7 +219,14 @@ export default function PerformancePanel() {
         <MetricTile icon={<AlertTriangle className="h-5 w-5" />} label="Infeasible (optimal / baseline)" value={`${stats.infeasibleOptimal} / ${stats.infeasibleBaseline}`} />
       </div>
 
-      <ChartCard title={type === 'one_way' ? 'Savings vs. trip distance: unfair and fair' : 'Savings vs. trip distance'}><ResponsiveContainer width="100%" height={260}><ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}><CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" /><XAxis type="number" dataKey="distance" name="Distance" unit=" mi" tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" /><YAxis type="number" dataKey="pct" name="% savings" unit="%" tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" /><Tooltip contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', fontSize: 12 }} /><Legend wrapperStyle={{ fontSize: 11 }} />{type === 'one_way' && <Scatter name="One-way, no top-up (unfair)" data={stats.scatterUnfairData} fill="var(--color-muted)" />}{<Scatter name={type === 'one_way' ? 'One-way, incl. top-up (fair)' : 'Incl. top-up at destination'} data={stats.scatterData} fill="var(--color-accent)" />}</ScatterChart></ResponsiveContainer></ChartCard>
+      {type === 'one_way' ? (
+        <div className="grid gap-3 xl:grid-cols-2">
+          <ScatterByDistance title="One-way without top-up (unfair)" data={stats.scatterUnfairData} color="var(--color-muted)" yDomain={stats.scatterYDomain} />
+          <ScatterByDistance title="One-way incl. top-up at destination (fair)" data={stats.scatterData} color="var(--color-accent)" yDomain={stats.scatterYDomain} />
+        </div>
+      ) : (
+        <ScatterByDistance title="Savings vs. trip distance" data={stats.scatterData} color="var(--color-accent)" yDomain={stats.scatterYDomain} />
+      )}
 
       <ChartCard title="Average fuel cost by distance band"><p className="-mt-2 mb-2 text-[10px] text-muted">Optimal and baseline costs include the destination top-up, so both trucks end full.</p><ResponsiveContainer width="100%" height={260}><BarChart data={stats.byBand} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}><CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" /><XAxis dataKey="band" tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" /><YAxis tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" /><Tooltip contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', fontSize: 12 }} /><Legend wrapperStyle={{ fontSize: 12 }} /><Bar dataKey="optimalCost" name="Optimal, incl. top-up" fill="var(--color-accent)" radius={[4, 4, 0, 0]} /><Bar dataKey="baselineCost" name="Baseline, incl. top-up" fill="var(--color-baseline)" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></ChartCard>
 
@@ -227,4 +239,20 @@ export default function PerformancePanel() {
 
 function ChartCard({ title, children }) {
   return <div className="mb-5 rounded-2xl bg-surface p-4 ring-1 ring-border"><p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">{title}</p>{children}</div>
+}
+
+function ScatterByDistance({ title, data, color, yDomain }) {
+  return (
+    <ChartCard title={title}>
+      <ResponsiveContainer width="100%" height={260}>
+        <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+          <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" />
+          <XAxis type="number" dataKey="distance" name="Distance" unit=" mi" tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" />
+          <YAxis type="number" dataKey="pct" name="% savings" unit="%" domain={yDomain} tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" />
+          <Tooltip contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', fontSize: 12 }} />
+          <Scatter name={title} data={data} fill={color} />
+        </ScatterChart>
+      </ResponsiveContainer>
+    </ChartCard>
+  )
 }
