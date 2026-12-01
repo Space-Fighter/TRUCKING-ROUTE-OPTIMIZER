@@ -56,6 +56,6 @@
     <path d="M550 92 L638 215"/><path d="M550 220 L638 230"/>
   </g>
   <text x="760" y="300" text-anchor="middle" font-size="12" fill="#4b5563">Every POST runs the same</text>
-  <text x="760" y="316" text-anchor="middle" font-size="12" fill="#4b5563">pipeline (§6); /trip/ runs it</text>
+  <text x="760" y="316" text-anchor="middle" font-size="12" fill="#4b5563">pipeline (§4); /trip/ runs it</text>
   <text x="760" y="332" text-anchor="middle" font-size="12" fill="#4b5563">once per leg.</text>
 </svg>

@@ -15,120 +15,23 @@ curl -X POST https://trucking-route-optimizer-api.onrender.com/api/route/ \
 The response holds the route, 3 fuel stops, `total_fuel_cost: 142.93`, and `osrm_call_count: 2`. A request takes about 4 s. If the server has been idle, the first call can take up to a minute while Render wakes it up. Live frontend: https://trucking-route-optimizer.onrender.com
 
 1. [Index](#1-index)
-2. [API reference](#2-api-reference)
-3. [Download, install and run](#3-download-install-and-run)
-   1. [Install (git clone)](#31-install)
-   2. [Run locally](#32-run-locally)
-   3. [Test with Postman](#33-test-with-postman)
-4. [Metrics we chose, explained](#4-metrics-we-chose-explained)
-5. [How we scored](#5-how-we-scored)
-6. [How the API works, step by step](#6-how-the-api-works-step-by-step)
-   1. [Main route line](#61-main-route-line)
-   2. [Choosing fuel stations within 8 miles: brute force vs grid](#62-choosing-fuel-stations-within-8-miles)
-   3. [The optimizer, and why approximate offsets save OSRM calls](#63-the-optimizer-and-fewer-osrm-calls)
-   4. [Calculating the final cost](#64-calculating-the-final-cost)
+2. [Metrics we chose, explained](#2-metrics-we-chose-explained)
+3. [How we scored](#3-how-we-scored)
+4. [How the API works, step by step](#4-how-the-api-works-step-by-step)
+   1. [Main route line](#41-main-route-line)
+   2. [Choosing fuel stations within 8 miles: brute force vs grid](#42-choosing-fuel-stations-within-8-miles)
+   3. [The optimizer, and why approximate offsets save OSRM calls](#43-the-optimizer-and-fewer-osrm-calls)
+   4. [Calculating the final cost](#44-calculating-the-final-cost)
+5. [API reference](#5-api-reference)
+6. [Download, install and run](#6-download-install-and-run)
+   1. [Install (git clone)](#61-install)
+   2. [Run locally](#62-run-locally)
+   3. [Test with Postman](#63-test-with-postman)
 7. [Everything else: frontend, tests, deployment, limitations](#7-everything-else)
 
 ---
 
-## 2. API reference
-
-Base URL: `https://trucking-route-optimizer-api.onrender.com` (live), or `http://127.0.0.1:8000` (local). All POST bodies are JSON.
-
-![API map](docs/readme/api-map.svg)
-
-| Endpoint | What it does | Request body | Main response fields |
-|---|---|---|---|
-| `POST /api/route/` | Cheapest fuel stops from start to finish: the main API | `{"start": "Chicago, IL", "finish": "Dallas, TX", "starting_range_miles": 500}` (the last field is optional, 1–500, default 500 = full tank) | `route` (GeoJSON line), `fuel_stops` (GeoJSON points with price, gallons, cost), `total_fuel_cost`, `finish_top_up_cost`, `total_cost_with_top_up`, `num_stops`, `avg_price_per_gallon`, `total_detour_miles`, `distance_miles`, `feasible`, `elapsed_ms`, `osrm_call_count` |
-| `POST /api/route/baseline/` | The same trip planned like a typical driver (fill up after 75% of the tank is used, at the next station). Used to measure savings. | same as `/api/route/` | same as `/api/route/` |
-| `POST /api/trip/` | Round trip or multi-city trip, cheapest stops. Fuel left after each leg carries into the next. The tank is topped up to full at the end. | `{"cities": ["Chicago, IL", "Denver, CO", "Chicago, IL"], "starting_range_miles": 500}` (2–13 cities) | `total_fuel_cost` (incl. top-up), `trip_fuel_cost`, `return_full_cost` (top-up), `legs` (one entry per leg), `routes`, `num_stops`, `total_distance_miles`, `elapsed_ms`, `osrm_call_count` |
-| `POST /api/trip/baseline/` | `/api/trip/` with the typical driver | same as `/api/trip/` | same as `/api/trip/` |
-| `GET /data/benchmark_routes.json` | Precomputed one-way results for 44 test routes (used by the Tests tab) | none | list of routes with `optimal` and `baseline` results |
-| `GET /data/benchmark_round_trips.json` | Precomputed round-trip and multi-city results and their summary | none | `summary`, `trips` |
-| `GET /` | Health check | none | `{"status": "ok", "usage": ...}` |
-
-**Status codes**
-
-| Code | When |
-|---|---|
-| `200` | Success. `feasible: false` with an `infeasible_reason` means the route exists but no station chain can bridge a rural gap; the route is still returned. |
-| `400` | Missing or invalid field, `starting_range_miles` outside 1–500, or a place outside the continental USA. |
-| `502` | Nominatim or OSRM failed or timed out. |
-
-What one `/api/route/` call does inside (explained in [§6](#6-how-the-api-works-step-by-step)):
-
-![Pipeline](docs/readme/pipeline.svg)
-
-`/api/trip/` runs that same pipeline once per leg and carries the fuel over:
-
-![Round trip](docs/readme/roundtrip.svg)
-
----
-
-## 3. Download, install and run
-
-### 3.1 Install
-
-You need Python 3.10+ and Git. Node 18+ is only needed for the optional frontend.
-
-```bash
-git clone https://github.com/Space-Fighter/TRUCKING-ROUTE-OPTIMIZER.git
-cd TRUCKING-ROUTE-OPTIMIZER
-python -m venv venv
-venv\Scripts\activate            # Windows   (macOS/Linux: source venv/bin/activate)
-pip install -r requirements.txt
-python manage.py migrate
-```
-
-No API keys or `.env` file are needed. The station coordinates already ship in `data/stations_geocoded.csv`.
-
-### 3.2 Run locally
-
-```bash
-python manage.py runserver        # API at http://127.0.0.1:8000
-```
-
-Quick check:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/route/ -H "Content-Type: application/json" -d "{\"start\": \"Chicago, IL\", \"finish\": \"Dallas, TX\"}"
-```
-
-Optional frontend, in a second terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev                       # http://localhost:5173, forwards /api to port 8000
-```
-
-Run the tests: `pytest router/tests/` (57 tests).
-
-### 3.3 Test with Postman
-
-1. New request → method **POST** → URL `https://trucking-route-optimizer-api.onrender.com/api/route/` (or `http://127.0.0.1:8000/api/route/` locally).
-2. **Body** → **raw** → **JSON**, and paste:
-   ```json
-   {"start": "Chicago, IL", "finish": "Dallas, TX"}
-   ```
-3. Click **Send**. You get the route, the fuel stops and the costs.
-4. To see the map, paste `route` or `fuel_stops` into [geojson.io](https://geojson.io).
-
-![Postman](docs/readme/postman.svg)
-
-Other bodies worth trying:
-
-| Try | Endpoint | Body |
-|---|---|---|
-| Short trip, no stop needed | `/api/route/` | `{"start": "Dallas, TX", "finish": "Oklahoma City, OK"}` |
-| Part-full tank | `/api/route/` | `{"start": "Chicago, IL", "finish": "Dallas, TX", "starting_range_miles": 150}` |
-| Compare with a typical driver | `/api/route/baseline/` | `{"start": "Chicago, IL", "finish": "Dallas, TX"}` |
-| Round trip | `/api/trip/` | `{"cities": ["Chicago, IL", "Dallas, TX", "Chicago, IL"]}` |
-| Error: outside the USA | `/api/route/` | `{"start": "Paris, France", "finish": "Dallas, TX"}` → 400 |
-
----
-
-## 4. Metrics we chose, explained
+## 2. Metrics we chose, explained
 
 We compare our **optimal** plan against a **baseline** driver. The baseline drives until a quarter tank is left (125 miles of range), then stops at the next reachable station. It uses the same stations, detours and pricing rules as the optimal plan. The only difference is "nearest" vs "cheapest", so any saving comes from that one decision.
 
@@ -158,7 +61,7 @@ We compare our **optimal** plan against a **baseline** driver. The baseline driv
 
 ---
 
-## 5. How we scored
+## 3. How we scored
 
 All numbers come from 44 benchmark routes (66 mi to 2,295 mi) starting with a full tank. They are stored in `data/benchmark_routes.json` and `data/benchmark_round_trips.json`.
 
@@ -188,15 +91,17 @@ The optimal plan stops slightly more often and drives a few extra miles, but buy
 
 ---
 
-## 6. How the API works, step by step
+## 4. How the API works, step by step
 
-### 6.1 Main route line
+![Pipeline](docs/readme/pipeline.svg)
+
+### 4.1 Main route line
 
 1. **Nominatim** turns `"Chicago, IL"` into latitude/longitude. Places outside the continental USA get HTTP 400.
 2. **OSRM call 1** returns the road route from start to finish: a line made of thousands of points, plus its length in miles.
 3. If the trip fits in the starting tank (minus a 10-mile reserve), we stop here: 0 stops, $0, and 1 OSRM call.
 
-### 6.2 Choosing fuel stations within 8 miles
+### 4.2 Choosing fuel stations within 8 miles
 
 Rule: a station is a candidate if its **shortest (perpendicular) straight-line distance to the route is ≤ 8 miles**.
 
@@ -236,7 +141,7 @@ Rule: a station is a candidate if its **shortest (perpendicular) straight-line d
 
 ![Grid results](docs/readme/grid-results.svg)
 
-### 6.3 The optimizer and fewer OSRM calls
+### 4.3 The optimizer and fewer OSRM calls
 
 Candidate stations, the start and the finish become a graph. An arrow from A to B exists if B is reachable on one tank (≤ 490 mi including B's detour: 500 mi minus the 10-mile reserve). An arrow costs the gallons burned × **B's price**, because you refill to full at B. Arriving at the finish costs $0. **Dijkstra** finds the cheapest path from start to finish. This is the fixed-path "gas station problem" (Khuller, Malekian & Mestre, *To Fill or Not to Fill*).
 
@@ -248,7 +153,7 @@ Candidate stations, the start and the finish become a graph. An arrow from A to 
 
 Accuracy cost of the shortcut: the estimated bill vs the real bill is off by **0.59%** on average (worst case 6.2%). No real leg exceeded the tank.
 
-### 6.4 Calculating the final cost
+### 4.4 Calculating the final cost
 
 ![Final cost](docs/readme/final-cost.svg)
 
@@ -256,6 +161,97 @@ Accuracy cost of the shortcut: the estimated bill vs the real bill is off by **0
 - **Cost** = gallons × that station's price. `total_fuel_cost` = the sum.
 - `total_detour_miles` = call-2 distance − call-1 distance.
 - **Top-up at destination** = (500 − fuel left on arrival) ÷ 10 × average price within 40 mi of the destination.
+
+---
+
+## 5. API reference
+
+Base URL: `https://trucking-route-optimizer-api.onrender.com` (live), or `http://127.0.0.1:8000` (local). All POST bodies are JSON.
+
+![API map](docs/readme/api-map.svg)
+
+| Endpoint | What it does | Request body | Main response fields |
+|---|---|---|---|
+| `POST /api/route/` | Cheapest fuel stops from start to finish: the main API | `{"start": "Chicago, IL", "finish": "Dallas, TX", "starting_range_miles": 500}` (the last field is optional, 1–500, default 500 = full tank) | `route` (GeoJSON line), `fuel_stops` (GeoJSON points with price, gallons, cost), `total_fuel_cost`, `finish_top_up_cost`, `total_cost_with_top_up`, `num_stops`, `avg_price_per_gallon`, `total_detour_miles`, `distance_miles`, `feasible`, `elapsed_ms`, `osrm_call_count` |
+| `POST /api/route/baseline/` | The same trip planned like a typical driver (fill up after 75% of the tank is used, at the next station). Used to measure savings. | same as `/api/route/` | same as `/api/route/` |
+| `POST /api/trip/` | Round trip or multi-city trip, cheapest stops. Fuel left after each leg carries into the next. The tank is topped up to full at the end. | `{"cities": ["Chicago, IL", "Denver, CO", "Chicago, IL"], "starting_range_miles": 500}` (2–13 cities) | `total_fuel_cost` (incl. top-up), `trip_fuel_cost`, `return_full_cost` (top-up), `legs` (one entry per leg), `routes`, `num_stops`, `total_distance_miles`, `elapsed_ms`, `osrm_call_count` |
+| `POST /api/trip/baseline/` | `/api/trip/` with the typical driver | same as `/api/trip/` | same as `/api/trip/` |
+| `GET /data/benchmark_routes.json` | Precomputed one-way results for 44 test routes (used by the Tests tab) | none | list of routes with `optimal` and `baseline` results |
+| `GET /data/benchmark_round_trips.json` | Precomputed round-trip and multi-city results and their summary | none | `summary`, `trips` |
+| `GET /` | Health check | none | `{"status": "ok", "usage": ...}` |
+
+**Status codes**
+
+| Code | When |
+|---|---|
+| `200` | Success. `feasible: false` with an `infeasible_reason` means the route exists but no station chain can bridge a rural gap; the route is still returned. |
+| `400` | Missing or invalid field, `starting_range_miles` outside 1–500, or a place outside the continental USA. |
+| `502` | Nominatim or OSRM failed or timed out. |
+
+What happens inside one `/api/route/` call is explained step by step in [§4](#4-how-the-api-works-step-by-step). `/api/trip/` runs the same pipeline once per leg and carries the fuel over ([round-trip diagram in §2](#2-metrics-we-chose-explained)).
+
+---
+
+## 6. Download, install and run
+
+### 6.1 Install
+
+You need Python 3.10+ and Git. Node 18+ is only needed for the optional frontend.
+
+```bash
+git clone https://github.com/Space-Fighter/TRUCKING-ROUTE-OPTIMIZER.git
+cd TRUCKING-ROUTE-OPTIMIZER
+python -m venv venv
+venv\Scripts\activate            # Windows   (macOS/Linux: source venv/bin/activate)
+pip install -r requirements.txt
+python manage.py migrate
+```
+
+No API keys or `.env` file are needed. The station coordinates already ship in `data/stations_geocoded.csv`.
+
+### 6.2 Run locally
+
+```bash
+python manage.py runserver        # API at http://127.0.0.1:8000
+```
+
+Quick check:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/route/ -H "Content-Type: application/json" -d "{\"start\": \"Chicago, IL\", \"finish\": \"Dallas, TX\"}"
+```
+
+Optional frontend, in a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev                       # http://localhost:5173, forwards /api to port 8000
+```
+
+Run the tests: `pytest router/tests/` (57 tests).
+
+### 6.3 Test with Postman
+
+1. New request → method **POST** → URL `https://trucking-route-optimizer-api.onrender.com/api/route/` (or `http://127.0.0.1:8000/api/route/` locally).
+2. **Body** → **raw** → **JSON**, and paste:
+   ```json
+   {"start": "Chicago, IL", "finish": "Dallas, TX"}
+   ```
+3. Click **Send**. You get the route, the fuel stops and the costs.
+4. To see the map, paste `route` or `fuel_stops` into [geojson.io](https://geojson.io).
+
+![Postman](docs/readme/postman.svg)
+
+Other bodies worth trying:
+
+| Try | Endpoint | Body |
+|---|---|---|
+| Short trip, no stop needed | `/api/route/` | `{"start": "Dallas, TX", "finish": "Oklahoma City, OK"}` |
+| Part-full tank | `/api/route/` | `{"start": "Chicago, IL", "finish": "Dallas, TX", "starting_range_miles": 150}` |
+| Compare with a typical driver | `/api/route/baseline/` | `{"start": "Chicago, IL", "finish": "Dallas, TX"}` |
+| Round trip | `/api/trip/` | `{"cities": ["Chicago, IL", "Dallas, TX", "Chicago, IL"]}` |
+| Error: outside the USA | `/api/route/` | `{"start": "Paris, France", "finish": "Dallas, TX"}` → 400 |
 
 ---
 

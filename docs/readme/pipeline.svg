@@ -51,10 +51,10 @@
     <line x1="730" y1="120" x2="743" y2="120"/>
   </g>
   <g font-size="12" font-weight="700" fill="#374151">
-    <path d="M14 200 v8 h271 v-8" fill="none" stroke="#9ca3af"/><text x="150" y="228" text-anchor="middle">§6.1 Main route</text>
-    <path d="M308 200 v8 h124 v-8" fill="none" stroke="#9ca3af"/><text x="370" y="228" text-anchor="middle">§6.2 Stations</text>
-    <path d="M455 200 v8 h271 v-8" fill="none" stroke="#9ca3af"/><text x="590" y="228" text-anchor="middle">§6.3 Optimizer + OSRM calls</text>
-    <path d="M749 200 v8 h137 v-8" fill="none" stroke="#9ca3af"/><text x="817" y="228" text-anchor="middle">§6.4 Final cost</text>
+    <path d="M14 200 v8 h271 v-8" fill="none" stroke="#9ca3af"/><text x="150" y="228" text-anchor="middle">§4.1 Main route</text>
+    <path d="M308 200 v8 h124 v-8" fill="none" stroke="#9ca3af"/><text x="370" y="228" text-anchor="middle">§4.2 Stations</text>
+    <path d="M455 200 v8 h271 v-8" fill="none" stroke="#9ca3af"/><text x="590" y="228" text-anchor="middle">§4.3 Optimizer + OSRM calls</text>
+    <path d="M749 200 v8 h137 v-8" fill="none" stroke="#9ca3af"/><text x="817" y="228" text-anchor="middle">§4.4 Final cost</text>
   </g>
   <text x="450" y="256" text-anchor="middle" font-size="12" fill="#6b7280">External calls per request: 2 geocodes + 1 or 2 OSRM route calls. Steps 3, 4 and 6 run locally.</text>
 </svg>
