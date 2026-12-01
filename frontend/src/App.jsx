@@ -21,6 +21,7 @@ export default function App() {
 
   const [optimalResult, setOptimalResult] = useState(null)
   const [baselineResult, setBaselineResult] = useState(null)
+  const [plannedRangeMiles, setPlannedRangeMiles] = useState(INITIAL.starting_range_miles)
   const [loading, setLoading] = useState(false)
   const [baselineLoading, setBaselineLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -64,6 +65,7 @@ export default function App() {
     setBaselineError(null)
     setOptimalResult(null)
     setBaselineResult(null)
+    setPlannedRangeMiles(params.starting_range_miles || 500)
 
     try {
       const optimal = await planRoute(params)
@@ -115,6 +117,9 @@ export default function App() {
     ? { ...testDetailRoute.optimal, distance_miles: testDetailRoute.distance_miles }
     : null
 
+  const mapStartingRangeMiles =
+    section === 'test-detail' ? testDetailRoute?.starting_range_miles || 500 : plannedRangeMiles
+
   return (
     <div ref={containerRef} className="flex h-screen w-screen overflow-hidden bg-canvas">
       <Sidebar
@@ -132,6 +137,7 @@ export default function App() {
               baselineResult={mapBaseline}
               splitView={splitView}
               onToggleSplitView={() => setSplitView((v) => !v)}
+              startingRangeMiles={mapStartingRangeMiles}
             />
           </main>
 
