@@ -1,4 +1,6 @@
-from router.services.stop_metrics import fuel_warning_for_legs, reprice_with_real_legs, usable_start_range
+from unittest.mock import patch
+
+from router.services.stop_metrics import destination_fuel_price, fuel_warning_for_legs, reprice_with_real_legs, usable_start_range
 from router.services.route_geometry import simplify_route
 
 
@@ -60,3 +62,22 @@ def test_route_simplifier_preserves_shape_and_endpoints():
     assert simplified[0] == route[0]
     assert simplified[-1] == route[-1]
     assert len(simplified) == 2
+
+
+def test_destination_fuel_price_averages_all_stations_within_40_miles():
+    stations = [
+        {"lat": 40.0, "lon": -90.0, "price_per_gallon": 3.0},
+        {"lat": 40.2, "lon": -90.0, "price_per_gallon": 5.0},
+        {"lat": 42.0, "lon": -90.0, "price_per_gallon": 9.0},
+    ]
+    with patch("router.services.stop_metrics.station_store.get_stations", return_value=stations):
+        assert destination_fuel_price(40.0, -90.0) == 4.0
+
+
+def test_destination_fuel_price_falls_back_to_five_nearest_stations():
+    stations = [
+        {"lat": 40.0 + i * 0.1, "lon": -90.0, "price_per_gallon": float(i + 1)}
+        for i in range(6)
+    ]
+    with patch("router.services.stop_metrics.station_store.get_stations", return_value=stations):
+        assert destination_fuel_price(0.0, 0.0) == 3.0

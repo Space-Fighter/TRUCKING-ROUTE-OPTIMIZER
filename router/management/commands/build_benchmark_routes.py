@@ -137,6 +137,15 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
         plan["total_detour_miles"] = final_route["distance_miles"] - distance_miles
         distance_miles = final_route["distance_miles"]
 
+    if plan["feasible"]:
+        fuel_left = max(0.0, settings.DEFAULT_RANGE_MILES - last_leg_miles if plan["stops"]
+                        else starting_range_miles - distance_miles)
+        top_up_gallons = max(0.0, settings.DEFAULT_RANGE_MILES - fuel_left) / settings.MILES_PER_GALLON
+        top_up_cost = top_up_gallons * stop_metrics.destination_fuel_price(*finish_coord)
+        total_with_top_up = plan["total_fuel_cost"] + top_up_cost
+    else:
+        fuel_left = top_up_gallons = top_up_cost = total_with_top_up = None
+
     return {
         "route_coordinates": route_coordinates,  # filled in by caller with the base route if None
         "fuel_stops": {
@@ -144,6 +153,10 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
             "features": [_station_feature(s) for s in plan["stops"]],
         },
         "total_fuel_cost": round(plan["total_fuel_cost"], 2),
+        "fuel_left_at_finish_miles": round(fuel_left, 2) if fuel_left is not None else None,
+        "finish_top_up_gallons": round(top_up_gallons, 2) if top_up_gallons is not None else None,
+        "finish_top_up_cost": round(top_up_cost, 2) if top_up_cost is not None else None,
+        "total_cost_with_top_up": round(total_with_top_up, 2) if total_with_top_up is not None else None,
         "estimated_total_fuel_cost": round(estimated_total_fuel_cost, 2),
         "distance_miles": round(distance_miles, 1),
         "last_leg_miles": last_leg_miles,
@@ -163,6 +176,15 @@ class Command(BaseCommand):
     help = "Build data/benchmark_routes.json: optimal-vs-baseline comparison over a stratified route sample."
 
     def handle(self, *args, **options):
+        out_path = settings.BASE_DIR / "data" / "benchmark_routes.json"
+        previous_entries = []
+        if out_path.exists():
+            with open(out_path, encoding="utf-8") as f:
+                previous_entries = json.load(f)
+        previous_by_trip = {
+            (e["start"], e["finish"], float(e.get("starting_range_miles", 500))): e
+            for e in previous_entries
+        }
         routes = _select_routes()
         self.stdout.write(f"selected {len(routes)} routes across {len(BAND_TARGET_COUNT)} bands")
 
@@ -190,10 +212,23 @@ class Command(BaseCommand):
             distance_miles = route["distance_miles"]
             candidates = corridor.filter_candidates(route["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES)
 
-            optimal = _solve_and_render(fuel_graph.solve, candidates, distance_miles, start_coord, finish_coord,
-                                        base_leg_miles=route["leg_miles"])
-            baseline = _solve_and_render(baseline_graph.solve, candidates, distance_miles, start_coord, finish_coord,
-                                         base_leg_miles=route["leg_miles"])
+            try:
+                optimal = _solve_and_render(fuel_graph.solve, candidates, distance_miles, start_coord, finish_coord,
+                                            base_leg_miles=route["leg_miles"])
+                baseline = _solve_and_render(baseline_graph.solve, candidates, distance_miles, start_coord, finish_coord,
+                                             base_leg_miles=route["leg_miles"])
+            except (UpstreamServiceError, RuntimeError):
+                prior = previous_by_trip.get((start_name, finish_name, float(settings.DEFAULT_RANGE_MILES)))
+                if prior is None:
+                    raise
+                prior = json.loads(json.dumps(prior))
+                for side in (prior["optimal"], prior["baseline"]):
+                    _add_destination_metrics(side, finish_coord, settings.DEFAULT_RANGE_MILES)
+                entries.append(prior)
+                self.stdout.write(self.style.WARNING(
+                    f"[{i}/{len(routes)}] reused saved route legs for {start_name} -> {finish_name}; no cached waypoint response"
+                ))
+                continue
             if optimal["route_coordinates"] is None:
                 optimal["route_coordinates"] = route["coordinates"]
             if baseline["route_coordinates"] is None:
@@ -227,14 +262,24 @@ class Command(BaseCommand):
                     route["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES
                 )
                 for starting_range in (50.0, 150.0, 300.0):
-                    optimal = _solve_and_render(
-                        fuel_graph.solve, candidates, route["distance_miles"], start_coord, finish_coord,
-                        starting_range, route["leg_miles"],
-                    )
-                    baseline = _solve_and_render(
-                        baseline_graph.solve, candidates, route["distance_miles"], start_coord, finish_coord,
-                        starting_range, route["leg_miles"],
-                    )
+                    try:
+                        optimal = _solve_and_render(
+                            fuel_graph.solve, candidates, route["distance_miles"], start_coord, finish_coord,
+                            starting_range, route["leg_miles"],
+                        )
+                        baseline = _solve_and_render(
+                            baseline_graph.solve, candidates, route["distance_miles"], start_coord, finish_coord,
+                            starting_range, route["leg_miles"],
+                        )
+                    except (UpstreamServiceError, RuntimeError):
+                        prior = previous_by_trip.get((original["start"], original["finish"], starting_range))
+                        if prior is None:
+                            raise
+                        prior = json.loads(json.dumps(prior))
+                        for side in (prior["optimal"], prior["baseline"]):
+                            _add_destination_metrics(side, finish_coord, starting_range)
+                        entries.append(prior)
+                        continue
                     for result in (optimal, baseline):
                         if result["route_coordinates"] is None:
                             result["route_coordinates"] = route["coordinates"]
@@ -247,7 +292,6 @@ class Command(BaseCommand):
                         "optimal": optimal, "baseline": baseline,
                     })
 
-        out_path = settings.BASE_DIR / "data" / "benchmark_routes.json"
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(entries, f, indent=1)
         self.stdout.write(self.style.SUCCESS(f"wrote {len(entries)} routes to {out_path}"))
@@ -282,3 +326,23 @@ def _road_band(distance_miles):
     if distance_miles < 1200:
         return "long"
     return "very_long"
+
+
+def _add_destination_metrics(side, finish_coord, starting_range_miles):
+    if side["feasible"]:
+        fuel_left = max(
+            0.0,
+            settings.DEFAULT_RANGE_MILES - side["last_leg_miles"] if side["num_stops"]
+            else starting_range_miles - side["distance_miles"],
+        )
+        gallons = max(0.0, settings.DEFAULT_RANGE_MILES - fuel_left) / settings.MILES_PER_GALLON
+        cost = gallons * stop_metrics.destination_fuel_price(*finish_coord)
+        total = side["total_fuel_cost"] + cost
+    else:
+        fuel_left = gallons = cost = total = None
+    side.update({
+        "fuel_left_at_finish_miles": round(fuel_left, 2) if fuel_left is not None else None,
+        "finish_top_up_gallons": round(gallons, 2) if gallons is not None else None,
+        "finish_top_up_cost": round(cost, 2) if cost is not None else None,
+        "total_cost_with_top_up": round(total, 2) if total is not None else None,
+    })

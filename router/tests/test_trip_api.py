@@ -21,8 +21,9 @@ def test_trip_endpoint_validates_city_count_and_starting_range():
     "lat": 41.0, "lon": -87.0, "price_per_gallon": 4.0,
     "distance_into_trip_miles": 100.0, "distance_from_route_miles": 0.0,
 }])
+@patch("router.services.trip_chaining.stop_metrics.destination_fuel_price", return_value=4.0)
 @patch("router.services.trip_chaining.routing._request_route")
-def test_trip_endpoint_carries_fuel_refills_and_memoizes_repeated_osrm_legs(route, _corridor, _stations, _geocode):
+def test_trip_endpoint_carries_fuel_refills_and_memoizes_repeated_osrm_legs(route, _price, _corridor, _stations, _geocode):
     def fake_route(points):
         distance = 100.0 * (len(points) - 1)
         return {
@@ -43,6 +44,7 @@ def test_trip_endpoint_carries_fuel_refills_and_memoizes_repeated_osrm_legs(rout
     assert payload["osrm_call_count"] == 2
     assert route.call_count == 2
     assert payload["return_full_cost"] == 160
+    assert payload["trip_fuel_cost"] == payload["total_fuel_cost"] - payload["return_full_cost"]
 
 
 def test_chain_service_preserves_zero_fuel_and_never_goes_negative():

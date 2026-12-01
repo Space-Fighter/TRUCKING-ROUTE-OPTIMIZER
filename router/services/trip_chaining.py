@@ -55,7 +55,6 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
     base_routes = [get_route([coords[a], coords[b]]) for a, b in zip(cities, cities[1:])]
     total_distance = 0.0
     gallons_total = cost_total = 0.0
-    final_candidates = []
     for leg_index, ((start, finish), base) in enumerate(zip(zip(cities, cities[1:]), base_routes)):
         try:
             distance = base["distance_miles"]
@@ -65,7 +64,6 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
                     base["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES
                 )
             candidates = candidate_cache[candidate_key]
-            final_candidates = candidates
             plan = solve(candidates, distance, range_left)
             final = base
             if plan["feasible"] and plan["stops"]:
@@ -120,16 +118,13 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
 
     if side["feasible"]:
         end_coord = coords[cities[-1]]
-        close = [s for s in final_candidates if corridor.haversine_miles(
-            s["lat"], s["lon"], *end_coord
-        ) <= 40]
-        prices = [s["price_per_gallon"] for s in (close or final_candidates)]
-        avg_price = sum(prices) / len(prices) if prices else 0.0
+        avg_price = stop_metrics.destination_fuel_price(*end_coord)
         side["return_full_cost"] = max(0.0, settings.DEFAULT_RANGE_MILES - range_left) / settings.MILES_PER_GALLON * avg_price
         side["total_fuel_cost"] += side["return_full_cost"]
     side["avg_price_per_gallon"] = cost_total / gallons_total if gallons_total else 0.0
     side["total_fuel_cost"] = round(side["total_fuel_cost"], 2)
     side["return_full_cost"] = round(side["return_full_cost"], 2)
+    side["trip_fuel_cost"] = round(side["total_fuel_cost"] - side["return_full_cost"], 2)
     side["total_detour_miles"] = round(side["total_detour_miles"], 2)
     side["_range_left"] = range_left if side["feasible"] else None
     side["_osrm_call_count"] = calls

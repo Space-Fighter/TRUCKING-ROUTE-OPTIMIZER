@@ -106,6 +106,7 @@ def _run_pipeline(data, solve):
         plan = solve(candidates, distance_miles, starting_range_miles)
 
     final_route_coordinates = route["coordinates"]
+    finish_leg_miles = route["leg_miles"][-1]
     if plan["feasible"] and plan["stops"]:
         waypoints = [start_coord] + [(s["lat"], s["lon"]) for s in plan["stops"]] + [finish_coord]
         try:
@@ -113,6 +114,7 @@ def _run_pipeline(data, solve):
         except UpstreamServiceError as exc:
             return Response({"detail": str(exc)}, status=502)
         final_route_coordinates = final_route["coordinates"]
+        finish_leg_miles = final_route["leg_miles"][-1]
         fuel_warning = stop_metrics.fuel_warning_for_legs(
             final_route["leg_miles"], starting_range_miles
         )
@@ -129,6 +131,18 @@ def _run_pipeline(data, solve):
     if estimated_total_fuel_cost is None:
         estimated_total_fuel_cost = plan["total_fuel_cost"]
 
+    if plan["feasible"]:
+        fuel_left_at_finish_miles = max(
+            0.0,
+            settings.DEFAULT_RANGE_MILES - finish_leg_miles if plan["stops"]
+            else starting_range_miles - distance_miles,
+        )
+        finish_top_up_gallons = max(0.0, settings.DEFAULT_RANGE_MILES - fuel_left_at_finish_miles) / settings.MILES_PER_GALLON
+        finish_top_up_cost = finish_top_up_gallons * stop_metrics.destination_fuel_price(*finish_coord)
+        total_cost_with_top_up = plan["total_fuel_cost"] + finish_top_up_cost
+    else:
+        fuel_left_at_finish_miles = finish_top_up_gallons = finish_top_up_cost = total_cost_with_top_up = None
+
     elapsed_ms = (time.perf_counter() - started) * 1000
 
     return Response({
@@ -139,6 +153,10 @@ def _run_pipeline(data, solve):
             "features": [_station_feature(s) for s in plan["stops"]],
         },
         "total_fuel_cost": round(plan["total_fuel_cost"], 2),
+        "fuel_left_at_finish_miles": round(fuel_left_at_finish_miles, 2) if fuel_left_at_finish_miles is not None else None,
+        "finish_top_up_gallons": round(finish_top_up_gallons, 2) if finish_top_up_gallons is not None else None,
+        "finish_top_up_cost": round(finish_top_up_cost, 2) if finish_top_up_cost is not None else None,
+        "total_cost_with_top_up": round(total_cost_with_top_up, 2) if total_cost_with_top_up is not None else None,
         "estimated_total_fuel_cost": round(estimated_total_fuel_cost, 2),
         "feasible": plan["feasible"],
         "infeasible_reason": plan["infeasible_reason"],

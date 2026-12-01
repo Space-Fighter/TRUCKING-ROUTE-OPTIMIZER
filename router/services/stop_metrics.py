@@ -6,6 +6,21 @@ rule picked them, so this computation is identical for either algorithm's
 output — kept in one place rather than duplicated between the two modules.
 """
 from django.conf import settings
+from functools import lru_cache
+from router.services import station_store
+from router.services.corridor import haversine_miles
+
+
+@lru_cache(maxsize=256)
+def destination_fuel_price(lat: float, lon: float) -> float:
+    """Average destination-area fuel price, shared by one-way and chained trips."""
+    stations = station_store.get_stations()
+    distances = [(s, haversine_miles(lat, lon, s["lat"], s["lon"])) for s in stations]
+    nearby = [s for s, distance in distances if distance <= 40]
+    if nearby:
+        return sum(s["price_per_gallon"] for s in nearby) / len(nearby)
+    nearest = [s for s, _ in sorted(distances, key=lambda item: item[1])[:5]]
+    return sum(s["price_per_gallon"] for s in nearest) / len(nearest) if nearest else 0.0
 
 
 def usable_start_range(starting_range_miles: float, reserve_miles: float | None = None) -> float:
