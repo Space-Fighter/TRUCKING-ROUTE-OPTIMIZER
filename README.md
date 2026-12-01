@@ -117,6 +117,7 @@ clients) is thin by design and exercised via the manual Postman tests above.
    - `DJANGO_SECRET_KEY` — any random string (Render can generate one)
    - `DJANGO_DEBUG` — `false`
    - `DJANGO_ALLOWED_HOSTS` — your Render hostname, e.g. `spotter-fuel-router.onrender.com`
+   - `DEV_REQUEST_CACHE_ENABLED` — `false` (the cache defaults to `DEBUG`, but set this explicitly in production)
 6. Deploy. Render only installs dependencies, collects static files, and runs
    migrations — it never geocodes anything; `data/stations_geocoded.csv` ships
    pre-built in the repo.
@@ -124,3 +125,7 @@ clients) is thin by design and exercised via the manual Postman tests above.
 No API keys needed for routing/geocoding — both Nominatim and OSRM's public
 demo servers are used anonymously, identically in local and Render
 environments.
+
+For meaningful `elapsed_ms` comparisons between the optimal and baseline
+endpoints, measure with `DEV_REQUEST_CACHE_ENABLED=false`; otherwise the second
+request may reuse geocoding and routing responses cached by the first.

@@ -133,5 +133,5 @@ US_BBOX = (24.396308, 49.384358, -125.0, -66.93457)
 # Dev-only cache for (start, finish) -> (geocode, route) responses, to avoid
 # re-hitting Nominatim/OSRM on every manual re-test while iterating locally.
 # Not a correctness requirement; safe to disable in production.
-DEV_REQUEST_CACHE_ENABLED = os.environ.get("DEV_REQUEST_CACHE_ENABLED", "true").lower() == "true"
+DEV_REQUEST_CACHE_ENABLED = os.environ.get("DEV_REQUEST_CACHE_ENABLED", str(DEBUG)).lower() == "true"
 DEV_REQUEST_CACHE_PATH = BASE_DIR / "data" / ".dev_request_cache.json"
