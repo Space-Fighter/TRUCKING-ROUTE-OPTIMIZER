@@ -18,6 +18,20 @@ def test_short_trip_needs_no_stops():
     assert plan["num_stops"] == 0
 
 
+def test_first_stop_pays_missing_starting_fuel():
+    # Trigger threshold is unchanged; a reachable first stop at 90mi also
+    # lets the baseline demonstrate the additional 400mi-equivalent top-up.
+    candidates = [
+        _candidate(90, price=4.00, name="first"),
+        _candidate(490, price=4.00, name="second"),
+    ]
+    partial = baseline_graph.solve(candidates, 900, 100)
+    full = baseline_graph.solve([_candidate(400, 4.00, "first")], 900, 500)
+    assert partial["feasible"] and full["feasible"]
+    assert partial["stops"][0]["gallons_purchased"] == 49.0
+    assert full["total_fuel_cost"] == 160.0
+
+
 def test_ignores_reachable_station_before_the_25pct_trigger():
     # Full 500mi tank -> trigger at 500 - 125 = 375mi. A station at 100mi is
     # reachable but the driver isn't looking for gas yet; one at 400mi is past

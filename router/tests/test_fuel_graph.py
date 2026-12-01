@@ -20,6 +20,22 @@ def test_short_trip_needs_no_stops():
     assert plan["total_detour_miles"] == 0.0
 
 
+def test_part_full_start_pays_missing_fuel_at_first_stop():
+    # Starting with only 100mi means the first stop must be reachable; the
+    # solver can then choose the intermediate station to reach the finish.
+    candidates = [
+        _candidate(90, price=4.00, name="first"),
+        _candidate(490, price=4.00, name="second"),
+        _candidate(400, price=4.00, name="full-tank-option"),
+    ]
+    partial = fuel_graph.solve(candidates, 900, 100)
+    full = fuel_graph.solve([_candidate(400, price=4.00, name="first")], 900, 500)
+    assert partial["feasible"] and full["feasible"]
+    assert partial["stops"][0]["gallons_purchased"] == 49.0
+    assert partial["total_fuel_cost"] == 320.0
+    assert full["total_fuel_cost"] == 160.0
+
+
 def test_picks_cheaper_station_over_nearer_pricier_one():
     # 950mi trip, range 500. Two reachable stations around the 500mi cliff:
     # a nearby expensive one (480mi) and a cheaper one a bit further but still

@@ -116,6 +116,8 @@ def solve(candidates, total_distance_miles, starting_range_miles):
             }
 
         gallons = hop / settings.MILES_PER_GALLON
+        if not stops:
+            gallons += max(0.0, settings.DEFAULT_RANGE_MILES - starting_range_miles) / settings.MILES_PER_GALLON
         stop = dict(station)
         stop["gallons_purchased"] = gallons
         stop["cost"] = gallons * station["price_per_gallon"]

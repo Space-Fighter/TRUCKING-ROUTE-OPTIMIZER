@@ -61,12 +61,14 @@ def _hop_miles(a, b):
     return base
 
 
-def _edge_cost(a, b):
+def _edge_cost(a, b, starting_range_miles=None):
     """Cost of the fuel bought AT b to cover the a->b leg (detour included).
     Free if b is the finish (no purchase at the destination)."""
     if b.kind == "finish":
         return 0.0
     gallons = _hop_miles(a, b) / settings.MILES_PER_GALLON
+    if a.kind == "start":
+        gallons += max(0.0, settings.DEFAULT_RANGE_MILES - starting_range_miles) / settings.MILES_PER_GALLON
     return gallons * b.price_per_gallon
 
 
@@ -78,7 +80,7 @@ def _build_edges(nodes, starting_range_miles):
         for j in range(i + 1, len(nodes)):
             b = nodes[j]
             if _hop_miles(a, b) <= reach:
-                adjacency[i].append((j, _edge_cost(a, b)))
+                adjacency[i].append((j, _edge_cost(a, b, starting_range_miles)))
     return adjacency
 
 
@@ -165,6 +167,8 @@ def solve(candidates, total_distance_miles, starting_range_miles):
         if b.kind != "station":
             continue
         gallons = _hop_miles(a, b) / settings.MILES_PER_GALLON
+        if a.kind == "start":
+            gallons += max(0.0, settings.DEFAULT_RANGE_MILES - starting_range_miles) / settings.MILES_PER_GALLON
         stop = dict(b.station)
         stop["gallons_purchased"] = gallons
         stop["cost"] = gallons * b.price_per_gallon
