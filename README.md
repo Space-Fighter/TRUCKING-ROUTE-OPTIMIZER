@@ -55,6 +55,16 @@ Request body:
 | `finish` | yes | Same |
 | `starting_range_miles` | no | Defaults to 500 (full tank) |
 
+For a chained itinerary, use `POST /api/trip/` (or `/api/trip/baseline/`) with
+2–13 city names. Fuel left after each leg carries into the next leg, and the
+response includes per-leg routes and costs.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/trip/ \
+  -H "Content-Type: application/json" \
+  -d '{"cities": ["Chicago, IL", "Denver, CO", "Chicago, IL"]}'
+```
+
 Response:
 
 ```json

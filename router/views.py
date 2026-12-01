@@ -7,8 +7,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from router.exceptions import UpstreamServiceError
-from router.serializers import RouteRequestSerializer
+from router.serializers import RouteRequestSerializer, TripRequestSerializer
 from router.services import baseline_graph, corridor, fuel_graph, geocoding, routing, station_store, stop_metrics
+from router.services.trip_chaining import run_chained_trip
 
 
 def _in_us_bbox(lat, lon):
@@ -167,3 +168,42 @@ class BaselineRouteView(APIView):
         serializer = RouteRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return _run_pipeline(serializer.validated_data, baseline_graph.solve)
+
+
+class _TripView(APIView):
+    solver = staticmethod(fuel_graph.solve)
+
+    def post(self, request):
+        serializer = TripRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        cities = serializer.validated_data["cities"]
+        started = time.perf_counter()
+        coords = {}
+        try:
+            for city in dict.fromkeys(cities):
+                coords[city] = geocoding.geocode(city)
+                if not _in_us_bbox(*coords[city]):
+                    return Response({"detail": f"'{city}' is outside the continental USA"}, status=400)
+            side, distance = run_chained_trip(
+                cities, coords, serializer.validated_data["starting_range_miles"], self.solver
+            )
+        except UpstreamServiceError as exc:
+            return Response({"detail": str(exc)}, status=502)
+        routes = side.pop("_routes")
+        call_count = side.pop("_osrm_call_count")
+        side.pop("_range_left")
+        payload = {
+            **side, "cities": cities, "total_distance_miles": distance,
+            "routes": routes, "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+            "osrm_call_count": call_count,
+        }
+        return Response(payload)
+
+
+class TripView(_TripView):
+    """POST /api/trip/ — run a chained trip with the optimal solver."""
+
+
+class BaselineTripView(_TripView):
+    """POST /api/trip/baseline/ — run a chained trip with the baseline solver."""
+    solver = staticmethod(baseline_graph.solve)
