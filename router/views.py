@@ -52,6 +52,14 @@ def benchmark_routes(request):
     return FileResponse(open(path, "rb"), content_type="application/json")
 
 
+def benchmark_round_trips(request):
+    """Serve the chained benchmark snapshot used by the frontend dashboard."""
+    path = settings.BASE_DIR / "data" / "benchmark_round_trips.json"
+    if not path.exists():
+        raise Http404("benchmark_round_trips.json has not been generated yet")
+    return FileResponse(open(path, "rb"), content_type="application/json")
+
+
 def _run_pipeline(data, solve):
     """The full per-request pipeline, parameterized by which solver to run
     (fuel_graph.solve or baseline_graph.solve). Each call does its own
