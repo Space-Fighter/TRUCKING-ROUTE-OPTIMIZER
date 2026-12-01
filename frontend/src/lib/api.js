@@ -3,6 +3,7 @@ const API_BASE =
   (import.meta.env.PROD ? 'https://trucking-route-optimizer-api.onrender.com' : '')
 
 export const BENCHMARK_URL = `${API_BASE}/data/benchmark_routes.json`
+export const ROUND_TRIPS_URL = `${API_BASE}/data/benchmark_round_trips.json`
 
 async function postRoute(path, { start, finish, starting_range_miles }) {
   const res = await fetch(`${API_BASE}${path}`, {

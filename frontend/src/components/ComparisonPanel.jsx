@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react'
 
 const METRICS = [
-  { key: 'total_fuel_cost', label: 'Fuel cost', format: (v) => `$${v.toFixed(2)}` },
+  { key: 'total_fuel_cost', label: 'Fuel cost (actual route)', format: (v) => `$${v.toFixed(2)}` },
   { key: 'num_stops', label: 'Fuel stops', format: (v) => `${v}` },
   { key: 'avg_price_per_gallon', label: 'Avg $/gal', format: (v) => `$${v.toFixed(2)}` },
   { key: 'total_detour_miles', label: 'Detour miles', format: (v) => `${v.toFixed(1)} mi` },
@@ -50,7 +50,7 @@ function Column({ title, swatchClass, result, loading, error }) {
         <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">{title}</span>
       </div>
       <div className="space-y-1.5">
-        {METRICS.map(({ key, label, format }) => (
+        {[...METRICS.slice(0, 1), ...(result.estimated_total_fuel_cost == null ? [] : [{ key: 'estimated_total_fuel_cost', label: 'Estimated cost', format: (v) => `$${v.toFixed(2)}` }]), ...METRICS.slice(1)].map(({ key, label, format }) => (
           <div key={key} className="flex items-center justify-between text-xs">
             <span className="text-muted">{label}</span>
             <span className="font-medium text-ink">
@@ -81,13 +81,16 @@ export default function ComparisonPanel({ optimal, baseline, baselineLoading, ba
   return (
     <div className="flex flex-col gap-2">
       {savings !== null && (
-        <p className="px-1 text-xs font-medium text-ink">
+        <div className="px-1">
+        <p className="text-xs font-medium text-ink">
           Optimal is{' '}
           <span className={savings <= 0 ? 'text-emerald-500' : 'text-amber-500'}>
             ${Math.abs(savings).toFixed(2)} {savings <= 0 ? 'cheaper' : 'more expensive'} ({Math.abs(savingsPct).toFixed(1)}%)
           </span>{' '}
           than the baseline.
         </p>
+        <p className="mt-1 text-[11px] text-muted">One-way trip: the baseline usually ends with more fuel in the tank. See Performance for round-trip results.</p>
+        </div>
       )}
 
       {onlyOptimalFeasible && (

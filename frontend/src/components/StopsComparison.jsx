@@ -21,6 +21,9 @@ function StopCard({ stop, index, variant = 'optimal' }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-semibold text-ink">{p.name}</p>
         <p className="truncate text-[11px] text-muted">{p.city}, {p.state}</p>
+        <p className="mt-0.5 text-[11px] text-muted">
+          mile {Number(p.distance_into_trip_miles ?? 0).toFixed(0)} · {Number(p.gallons_purchased ?? 0).toFixed(1)} gal
+        </p>
         <div className="mt-1 flex items-center justify-between text-[11px]">
           <span className="text-muted">${p.price_per_gallon.toFixed(2)}/gal</span>
           <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 font-semibold text-emerald-500">

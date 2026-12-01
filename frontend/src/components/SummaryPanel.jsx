@@ -80,7 +80,7 @@ export default function SummaryPanel({
 
       <StatCard
         icon={<Route className="h-5 w-5" />}
-        label="Total distance"
+        label="Total distance (actual route)"
         value={`${result.distance_miles.toLocaleString()} mi`}
       />
 
