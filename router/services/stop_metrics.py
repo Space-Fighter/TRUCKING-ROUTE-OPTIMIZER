@@ -5,6 +5,18 @@ station dict plus `gallons_purchased` and `cost`) regardless of which decision
 rule picked them, so this computation is identical for either algorithm's
 output — kept in one place rather than duplicated between the two modules.
 """
+from django.conf import settings
+
+
+def reprice_with_real_legs(stops: list[dict], leg_miles: list[float], starting_range_miles: float) -> dict:
+    """Reprice stops using OSRM legs, including the initial tank top-up."""
+    for i, stop in enumerate(stops):
+        gallons = leg_miles[i] / settings.MILES_PER_GALLON
+        if i == 0:
+            gallons += (settings.DEFAULT_RANGE_MILES - starting_range_miles) / settings.MILES_PER_GALLON
+        stop["gallons_purchased"] = gallons
+        stop["cost"] = gallons * stop["price_per_gallon"]
+    return {"total_fuel_cost": sum(s["cost"] for s in stops), **compute(stops)}
 
 
 def compute(stops: list[dict]) -> dict:

@@ -31,7 +31,7 @@ def _save(cache):
         json.dump(cache, f)
 
 
-def cached(key_fn):
+def cached(key_fn, required_keys=()):
     """Decorate a function whose return value is JSON-serializable."""
     def decorator(fn):
         @wraps(fn)
@@ -41,7 +41,7 @@ def cached(key_fn):
             key = f"{fn.__module__}.{fn.__name__}:{key_fn(*args, **kwargs)}"
             with _lock:
                 cache = _load()
-                if key in cache:
+                if key in cache and all(k in cache[key] for k in required_keys):
                     return cache[key]
             result = fn(*args, **kwargs)
             with _lock:

@@ -18,7 +18,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from router.exceptions import UpstreamServiceError
-from router.services import baseline_graph, corridor, fuel_graph, geocoding, routing, station_store
+from router.services import baseline_graph, corridor, fuel_graph, geocoding, routing, station_store, stop_metrics
 from router.views import _station_feature
 
 # Station-dense interstate hub cities (from an analysis of
@@ -108,7 +108,7 @@ def _select_routes():
     return selected
 
 
-def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coord):
+def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coord, starting_range_miles=None):
     """Mirrors views._run_pipeline's solve + (maybe) second waypointed-route
     step, for one algorithm, returning the same response shape the live API
     uses (minus elapsed_ms/osrm_call_count, which aren't meaningful for a
@@ -116,12 +116,20 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
     # Both solve() functions already short-circuit internally when
     # distance_miles <= starting_range_miles, so no special-casing is needed
     # here -- same call shape either way.
-    plan = solve(candidates, distance_miles, settings.DEFAULT_RANGE_MILES)
+    starting_range_miles = starting_range_miles or settings.DEFAULT_RANGE_MILES
+    plan = solve(candidates, distance_miles, starting_range_miles)
+    estimated_total_fuel_cost = plan["total_fuel_cost"]
 
     route_coordinates = None
     if plan["feasible"] and plan["stops"]:
         waypoints = [start_coord] + [(s["lat"], s["lon"]) for s in plan["stops"]] + [finish_coord]
-        route_coordinates = routing.get_route_with_waypoints(waypoints)["coordinates"]
+        final_route = routing.get_route_with_waypoints(waypoints)
+        route_coordinates = final_route["coordinates"]
+        plan.update(stop_metrics.reprice_with_real_legs(
+            plan["stops"], final_route["leg_miles"], starting_range_miles
+        ))
+        plan["total_detour_miles"] = final_route["distance_miles"] - distance_miles
+        distance_miles = final_route["distance_miles"]
 
     return {
         "route_coordinates": route_coordinates,  # filled in by caller with the base route if None
@@ -130,6 +138,8 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
             "features": [_station_feature(s) for s in plan["stops"]],
         },
         "total_fuel_cost": round(plan["total_fuel_cost"], 2),
+        "estimated_total_fuel_cost": round(estimated_total_fuel_cost, 2),
+        "distance_miles": round(distance_miles, 1),
         "feasible": plan["feasible"],
         "infeasible_reason": plan["infeasible_reason"],
         "num_stops": plan["num_stops"],
