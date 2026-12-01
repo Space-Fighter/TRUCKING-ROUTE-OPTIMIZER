@@ -18,7 +18,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from router.exceptions import UpstreamServiceError
-from router.services import baseline_graph, corridor, fuel_graph, geocoding, routing, station_store, stop_metrics
+from router.services import baseline_graph, corridor, fuel_graph, geocoding, routing, station_store, stop_metrics, route_geometry
 from router.views import _station_feature
 
 # Station-dense interstate hub cities (from an analysis of
@@ -121,10 +121,12 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
     estimated_total_fuel_cost = plan["total_fuel_cost"]
 
     route_coordinates = None
+    last_leg_miles = distance_miles
     if plan["feasible"] and plan["stops"]:
         waypoints = [start_coord] + [(s["lat"], s["lon"]) for s in plan["stops"]] + [finish_coord]
         final_route = routing.get_route_with_waypoints(waypoints)
         route_coordinates = final_route["coordinates"]
+        last_leg_miles = final_route["leg_miles"][-1]
         plan.update(stop_metrics.reprice_with_real_legs(
             plan["stops"], final_route["leg_miles"], starting_range_miles
         ))
@@ -140,6 +142,7 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
         "total_fuel_cost": round(plan["total_fuel_cost"], 2),
         "estimated_total_fuel_cost": round(estimated_total_fuel_cost, 2),
         "distance_miles": round(distance_miles, 1),
+        "last_leg_miles": last_leg_miles,
         "feasible": plan["feasible"],
         "infeasible_reason": plan["infeasible_reason"],
         "num_stops": plan["num_stops"],
@@ -187,7 +190,7 @@ class Command(BaseCommand):
                 baseline["route_coordinates"] = route["coordinates"]
 
             for result in (optimal, baseline):
-                result["route"] = {"type": "LineString", "coordinates": result.pop("route_coordinates")}
+                result["route"] = {"type": "LineString", "coordinates": route_geometry.simplify_route(result.pop("route_coordinates"))}
 
             entries.append({
                 "start": start_name,
