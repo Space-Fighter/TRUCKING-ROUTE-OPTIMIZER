@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="900" height="400" rx="12" fill="#ffffff"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker></defs>
+  <text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">The API at a glance</text>
+
+  <!-- clients -->
+  <rect x="20" y="70" width="150" height="70" rx="10" fill="#f3f4f6" stroke="#9ca3af"/>
+  <text x="95" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Postman / curl</text>
+  <text x="95" y="120" text-anchor="middle" font-size="12" fill="#4b5563">one POST call</text>
+  <rect x="20" y="250" width="150" height="70" rx="10" fill="#f3f4f6" stroke="#9ca3af"/>
+  <text x="95" y="280" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">React frontend</text>
+  <text x="95" y="300" text-anchor="middle" font-size="12" fill="#4b5563">Find Route / Tests</text>
+
+  <!-- endpoints -->
+  <g font-size="13">
+    <rect x="250" y="56" width="300" height="56" rx="10" fill="#d1fae5" stroke="#059669" stroke-width="2"/>
+    <text x="266" y="80" font-weight="700" fill="#065f46">POST /api/route/</text>
+    <text x="266" y="100" font-size="12" fill="#065f46">cheapest fuel stops, A → B (the main API)</text>
+
+    <rect x="250" y="122" width="300" height="50" rx="10" fill="#fef3c7" stroke="#d97706"/>
+    <text x="266" y="144" font-weight="700" fill="#92400e">POST /api/route/baseline/</text>
+    <text x="266" y="162" font-size="12" fill="#92400e">same, "typical driver" for comparison</text>
+
+    <rect x="250" y="190" width="300" height="50" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <text x="266" y="212" font-weight="700" fill="#1e3a8a">POST /api/trip/  ·  /api/trip/baseline/</text>
+    <text x="266" y="230" font-size="12" fill="#1e3a8a">round trips &amp; multi-city, fuel carried over</text>
+
+    <rect x="250" y="258" width="300" height="50" rx="10" fill="#f3f4f6" stroke="#9ca3af"/>
+    <text x="266" y="280" font-weight="700" fill="#374151">GET /data/benchmark_*.json</text>
+    <text x="266" y="298" font-size="12" fill="#4b5563">precomputed test results (static files)</text>
+
+    <rect x="250" y="326" width="300" height="44" rx="10" fill="#f3f4f6" stroke="#9ca3af"/>
+    <text x="266" y="353" font-weight="700" fill="#374151">GET /  <tspan font-weight="400" font-size="12" fill="#4b5563">health check + usage hint</tspan></text>
+  </g>
+  <g stroke="#6b7280" stroke-width="1.8" fill="none" marker-end="url(#a)">
+    <path d="M170 100 L248 86"/>
+    <path d="M170 280 C210 280 210 90 248 92"/>
+    <path d="M170 284 L248 150"/>
+    <path d="M170 288 L248 215"/>
+    <path d="M170 292 L248 283"/>
+  </g>
+
+  <!-- external services -->
+  <rect x="640" y="70" width="240" height="90" rx="10" fill="#ede9fe" stroke="#7c3aed"/>
+  <text x="760" y="96" text-anchor="middle" font-size="13" font-weight="700" fill="#4c1d95">External (no API key)</text>
+  <text x="760" y="118" text-anchor="middle" font-size="12" fill="#4c1d95">Nominatim: city → lat/lon</text>
+  <text x="760" y="136" text-anchor="middle" font-size="12" fill="#4c1d95">OSRM: road route (1–2 calls)</text>
+  <rect x="640" y="190" width="240" height="70" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="760" y="216" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Local data</text>
+  <text x="760" y="236" text-anchor="middle" font-size="12" fill="#374151">7,512 stations with prices</text>
+  <text x="760" y="252" text-anchor="middle" font-size="12" fill="#374151">(loaded once, in memory)</text>
+  <g stroke="#7c3aed" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#a)">
+    <path d="M550 84 L638 100"/><path d="M550 214 L638 140"/>
+  </g>
+  <g stroke="#9ca3af" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#a)">
+    <path d="M550 92 L638 215"/><path d="M550 220 L638 230"/>
+  </g>
+  <text x="760" y="300" text-anchor="middle" font-size="12" fill="#4b5563">Every POST runs the same</text>
+  <text x="760" y="316" text-anchor="middle" font-size="12" fill="#4b5563">pipeline (§6); /trip/ runs it</text>
+  <text x="760" y="332" text-anchor="middle" font-size="12" fill="#4b5563">once per leg.</text>
+</svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" width="900" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+  <rect width="900" height="360" rx="12" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="17" font-weight="700" fill="#111827">Calling the API from Postman (4 settings)</text>
+
+  <!-- request bar -->
+  <rect x="20" y="52" width="860" height="294" rx="10" fill="#f9fafb" stroke="#d1d5db"/>
+  <rect x="36" y="68" width="90" height="36" rx="6" fill="#fef3c7" stroke="#d97706"/>
+  <text x="81" y="91" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">POST</text>
+  <rect x="134" y="68" width="610" height="36" rx="6" fill="#ffffff" stroke="#9ca3af"/>
+  <text x="146" y="91" font-size="13" font-family="Consolas,Menlo,monospace" fill="#111827">https://trucking-route-optimizer-api.onrender.com/api/route/</text>
+  <rect x="752" y="68" width="112" height="36" rx="6" fill="#2563eb"/>
+  <text x="808" y="91" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">Send</text>
+
+  <!-- tabs -->
+  <g font-size="13" fill="#4b5563">
+    <text x="40" y="132">Params</text><text x="110" y="132">Headers</text>
+    <text x="186" y="132" font-weight="700" fill="#111827">Body</text>
+    <line x1="182" y1="140" x2="222" y2="140" stroke="#d97706" stroke-width="3"/>
+  </g>
+  <g font-size="13" fill="#4b5563">
+    <circle cx="44" cy="164" r="6" fill="none" stroke="#9ca3af"/><text x="56" y="168">none</text>
+    <circle cx="120" cy="164" r="6" fill="none" stroke="#9ca3af"/><text x="132" y="168">form-data</text>
+    <circle cx="232" cy="164" r="6" fill="#d97706"/><text x="244" y="168" font-weight="700" fill="#111827">raw</text>
+    <rect x="290" y="152" width="70" height="24" rx="4" fill="#fff" stroke="#d97706"/><text x="300" y="168" font-weight="700" fill="#92400e">JSON ▾</text>
+  </g>
+  <rect x="36" y="188" width="500" height="110" rx="6" fill="#ffffff" stroke="#9ca3af"/>
+  <g font-size="13" font-family="Consolas,Menlo,monospace" fill="#111827">
+    <text x="50" y="212">{</text>
+    <text x="70" y="232"><tspan fill="#9a3412">"start"</tspan>: <tspan fill="#065f46">"Chicago, IL"</tspan>,</text>
+    <text x="70" y="252"><tspan fill="#9a3412">"finish"</tspan>: <tspan fill="#065f46">"Dallas, TX"</tspan>,</text>
+    <text x="70" y="272"><tspan fill="#9a3412">"starting_range_miles"</tspan>: <tspan fill="#1e40af">500</tspan>   <tspan fill="#6b7280">// optional</tspan></text>
+    <text x="50" y="290">}</text>
+  </g>
+
+  <!-- callouts -->
+  <g font-size="12" fill="#111827">
+    <circle cx="570" cy="164" r="11" fill="#2563eb"/><text x="570" y="168" text-anchor="middle" fill="#fff" font-weight="700">1</text>
+    <text x="588" y="168">Method POST + paste the URL</text>
+    <circle cx="570" cy="196" r="11" fill="#2563eb"/><text x="570" y="200" text-anchor="middle" fill="#fff" font-weight="700">2</text>
+    <text x="588" y="200">Body → raw → JSON (sets the Content-Type)</text>
+    <circle cx="570" cy="228" r="11" fill="#2563eb"/><text x="570" y="232" text-anchor="middle" fill="#fff" font-weight="700">3</text>
+    <text x="588" y="232">Type the start and finish cities</text>
+    <circle cx="570" cy="260" r="11" fill="#2563eb"/><text x="570" y="264" text-anchor="middle" fill="#fff" font-weight="700">4</text>
+    <text x="588" y="264">Send → JSON with route, stops and cost</text>
+  </g>
+  <text x="36" y="328" font-size="12" fill="#6b7280">Running locally? Same request, URL http://127.0.0.1:8000/api/route/</text>
+</svg>
