@@ -32,6 +32,16 @@ const TRIP_TYPES = [
   { id: 'round_trip_x3', label: 'Round trip ×3 (incl. top-up)' },
   { id: 'round_trip_x4', label: 'Round trip ×4 (incl. top-up)' },
   { id: 'multi_city', label: 'Multi-city (incl. top-up)' },
+  { id: 'one_way_unfair', label: 'One-way without top-up (unfair)' },
+]
+const CATEGORY_AVERAGES = [
+  { id: 'one_way', label: 'One-way incl. top-up (fair)' },
+  { id: 'round_trip_x1', label: 'Round trip ×1 incl. top-up' },
+  { id: 'round_trip_x2', label: 'Round trip ×2 incl. top-up' },
+  { id: 'round_trip_x3', label: 'Round trip ×3 incl. top-up' },
+  { id: 'round_trip_x4', label: 'Round trip ×4 incl. top-up' },
+  { id: 'multi_city', label: 'Multi-city incl. top-up' },
+  { id: 'one_way_unfair', label: 'One-way without top-up (unfair)' },
 ]
 
 function bandFor(distance) {
@@ -52,14 +62,18 @@ function pctSaved(record) {
 }
 
 function selectedRecords(type, range, routes, trips) {
-  if (type === 'one_way') {
+  if (type === 'one_way' || type === 'one_way_unfair') {
+    const unfair = type === 'one_way_unfair'
     return (routes ?? [])
       .filter((route) => Number(route.starting_range_miles ?? 500) === Number(range))
       .map((route) => ({
         ...route,
         total_distance_miles: route.distance_miles ?? route.distance ?? 0,
-        pct_saved: route.baseline?.total_cost_with_top_up > 0 && route.optimal?.total_cost_with_top_up != null
-          ? ((route.baseline.total_cost_with_top_up - route.optimal.total_cost_with_top_up) / route.baseline.total_cost_with_top_up) * 100 : null,
+        pct_saved: unfair
+          ? (route.baseline?.total_fuel_cost > 0 && route.optimal?.total_fuel_cost != null
+            ? ((route.baseline.total_fuel_cost - route.optimal.total_fuel_cost) / route.baseline.total_fuel_cost) * 100 : null)
+          : (route.baseline?.total_cost_with_top_up > 0 && route.optimal?.total_cost_with_top_up != null
+            ? ((route.baseline.total_cost_with_top_up - route.optimal.total_cost_with_top_up) / route.baseline.total_cost_with_top_up) * 100 : null),
       }))
   }
   const [kind, repeatText] = type.startsWith('round_trip_x') ? ['round_trip', type.slice('round_trip_x'.length)] : [type, null]
@@ -70,6 +84,10 @@ function selectedRecords(type, range, routes, trips) {
 
 function summaryKey(type, range) {
   return `${type}@${range}`
+}
+
+function histogramKeyForType(type) {
+  return type === 'one_way' ? 'fair' : type === 'one_way_unfair' ? 'unfair' : 'count'
 }
 
 function average(values) {
@@ -133,7 +151,13 @@ export default function PerformancePanel() {
   const selectedRange = 500
 
   const records = useMemo(() => selectedRecords(type, selectedRange, routes, trips), [type, selectedRange, routes, trips])
-  const selectedSummary = roundTripData?.summary?.[summaryKey(type === 'one_way' ? 'one_way_with_top_up' : type, selectedRange)]
+  const summaryType = type === 'one_way' ? 'one_way_with_top_up' : type === 'one_way_unfair' ? 'one_way' : type
+  const selectedSummary = roundTripData?.summary?.[summaryKey(summaryType, selectedRange)]
+  const categoryAverages = CATEGORY_AVERAGES.map(({ id, label }) => {
+    const summaryId = id === 'one_way' ? 'one_way_with_top_up' : id === 'one_way_unfair' ? 'one_way' : id
+    const mean = roundTripData?.summary?.[summaryKey(summaryId, selectedRange)]?.mean_pct_saved
+    return { id, label, value: mean == null ? '—' : `${Number(mean).toFixed(1)}%` }
+  })
 
   const stats = useMemo(() => {
     const savedValues = records.map(pctSaved).filter((value) => value != null && Number.isFinite(value))
@@ -148,14 +172,6 @@ export default function PerformancePanel() {
       const distance = record.total_distance_miles ?? record.distance_miles ?? record.distance ?? 0
       return pct == null ? null : { distance, pct }
     }).filter(Boolean)
-    const scatterUnfairData = type === 'one_way' ? records.map((record) => {
-      const optimal = Number(record.optimal?.total_fuel_cost)
-      const baseline = Number(record.baseline?.total_fuel_cost)
-      const distance = record.total_distance_miles ?? record.distance_miles ?? record.distance ?? 0
-      return record.optimal?.feasible === false || record.baseline?.feasible === false || baseline <= 0
-        ? null : { distance, pct: ((baseline - optimal) / baseline) * 100 }
-    }).filter(Boolean) : []
-
     const byBand = BANDS.map((band) => {
       const group = records.filter((record) => bandFor(record.total_distance_miles ?? record.distance_miles ?? record.distance ?? 0).id === band.id)
       const optimalCosts = group.map((record) => sideCost(record.optimal)).filter((value) => value != null)
@@ -179,10 +195,10 @@ export default function PerformancePanel() {
       histogram[bucket] ??= { unfair: 0, fair: 0, count: 0 }
       histogram[bucket][key] += 1
     }
-    for (const pct of savedValues) addHistogram(pct, type === 'one_way' ? 'fair' : 'count')
-    for (const point of scatterUnfairData) addHistogram(point.pct, 'unfair')
+    const histogramKey = histogramKeyForType(type)
+    for (const pct of savedValues) addHistogram(pct, histogramKey)
     const histData = Object.entries(histogram).map(([bucket, values]) => ({ bucket: `${bucket}–${Number(bucket) + bucketSize}%`, ...values, sort: Number(bucket) })).sort((a, b) => a.sort - b.sort)
-    const scatterPcts = [...scatterData, ...scatterUnfairData].map((point) => point.pct)
+    const scatterPcts = scatterData.map((point) => point.pct)
     const scatterYDomain = scatterPcts.length
       ? [Math.min(-10, Math.floor(Math.min(...scatterPcts) / 10) * 10), Math.max(10, Math.ceil(Math.max(...scatterPcts) / 10) * 10)]
       : [-10, 10]
@@ -194,7 +210,6 @@ export default function PerformancePanel() {
       infeasibleOptimal,
       infeasibleBaseline,
       scatterData,
-      scatterUnfairData,
       scatterYDomain,
       byBand,
       histData,
@@ -210,29 +225,34 @@ export default function PerformancePanel() {
       <FairComparison data={roundTripData} error={roundTripsError} />
 
       <div className="mb-4 flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-border">
-        <FilterPills label="Trip type" items={TRIP_TYPES.filter((item) => item.id !== 'multi_city' || trips.some((trip) => trip.kind === 'multi_city')).map((item) => item.id)} value={type} onChange={setType} format={(id) => TRIP_TYPES.find((item) => item.id === id)?.label ?? id} />      </div>
+        <FilterPills label="Trip type" items={TRIP_TYPES.filter((item) => item.id !== 'multi_city' || trips.some((trip) => trip.kind === 'multi_city')).map((item) => item.id)} value={type} onChange={setType} format={(id) => TRIP_TYPES.find((item) => item.id === id)?.label ?? id} />
+      </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <MetricTile icon={<TrendingDown className="h-5 w-5" />} label={type === 'one_way' ? 'One-way incl. top-up (fair)' : `${TRIP_TYPES.find((item) => item.id === type)?.label ?? type} savings`} value={stats.avgPct == null ? '—' : `${Number(stats.avgPct).toFixed(1)}%`} note={type === 'one_way' ? 'one-way without top-up is unfair; see both values above' : 'incl. top-up at destination'} />
+      <section className="mb-5">
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Average % saved by trip category</h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+          {categoryAverages.map((item) => <MetricTile key={item.id} icon={<TrendingDown className="h-5 w-5" />} label={item.label} value={item.value} />)}
+        </div>
+      </section>
+
+      <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-3">
         <MetricTile icon={<DollarSign className="h-5 w-5" />} label="Total $ saved" value={`$${Number(stats.totalSaved).toFixed(2)}`} />
         <MetricTile icon={<Hash className="h-5 w-5" />} label="Avg. stop-count diff" value={stats.avgStopDiff == null ? '—' : Number(stats.avgStopDiff).toFixed(1)} note="baseline − optimal" />
         <MetricTile icon={<AlertTriangle className="h-5 w-5" />} label="Infeasible (optimal / baseline)" value={`${stats.infeasibleOptimal} / ${stats.infeasibleBaseline}`} />
       </div>
 
-      {type === 'one_way' ? (
-        <div className="grid gap-3 xl:grid-cols-2">
-          <ScatterByDistance title="One-way without top-up (unfair)" data={stats.scatterUnfairData} color="var(--color-muted)" yDomain={stats.scatterYDomain} />
-          <ScatterByDistance title="One-way incl. top-up at destination (fair)" data={stats.scatterData} color="var(--color-accent)" yDomain={stats.scatterYDomain} />
-        </div>
-      ) : (
-        <ScatterByDistance title="Savings vs. trip distance" data={stats.scatterData} color="var(--color-accent)" yDomain={stats.scatterYDomain} />
-      )}
+      <ScatterByDistance
+        title={type === 'one_way' ? 'One-way incl. top-up at destination (fair)' : type === 'one_way_unfair' ? 'One-way without top-up (unfair)' : 'Savings vs. trip distance'}
+        data={stats.scatterData}
+        color={type === 'one_way_unfair' ? 'var(--color-muted)' : 'var(--color-accent)'}
+        yDomain={stats.scatterYDomain}
+      />
 
       <ChartCard title="Average fuel cost by distance band"><p className="-mt-2 mb-2 text-[10px] text-muted">Optimal and baseline costs include the destination top-up, so both trucks end full.</p><ResponsiveContainer width="100%" height={260}><BarChart data={stats.byBand} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}><CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" /><XAxis dataKey="band" tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" /><YAxis tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" /><Tooltip contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', fontSize: 12 }} /><Legend wrapperStyle={{ fontSize: 12 }} /><Bar dataKey="optimalCost" name="Optimal, incl. top-up" fill="var(--color-accent)" radius={[4, 4, 0, 0]} /><Bar dataKey="baselineCost" name="Baseline, incl. top-up" fill="var(--color-baseline)" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></ChartCard>
 
       <ChartCard title="Average fuel stops by distance band"><ResponsiveContainer width="100%" height={260}><BarChart data={stats.byBand} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}><CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" /><XAxis dataKey="band" tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" /><YAxis tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" /><Tooltip contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', fontSize: 12 }} /><Legend wrapperStyle={{ fontSize: 12 }} /><Bar dataKey="optimalStops" name="Optimal" fill="var(--color-accent)" radius={[4, 4, 0, 0]} /><Bar dataKey="baselineStops" name="Baseline" fill="var(--color-baseline)" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></ChartCard>
 
-      <ChartCard title="Distribution of % savings across selected trips"><ResponsiveContainer width="100%" height={260}><BarChart data={stats.histData} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}><CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" /><XAxis dataKey="bucket" tick={{ fill: 'var(--color-muted)', fontSize: 10 }} stroke="var(--color-border)" /><YAxis tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" allowDecimals={false} /><Tooltip contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', fontSize: 12 }} /><Legend wrapperStyle={{ fontSize: 11 }} />{type === 'one_way' ? <><Bar dataKey="unfair" name="One-way, no top-up (unfair)" fill="var(--color-muted)" /><Bar dataKey="fair" name="One-way, incl. top-up (fair)" fill="var(--color-accent)" /></> : <Bar dataKey="count" name="Trips incl. top-up" fill="var(--color-accent)" radius={[4, 4, 0, 0]}>{stats.histData.map((bucket) => <Cell key={bucket.bucket} fill="var(--color-accent)" />)}</Bar>}</BarChart></ResponsiveContainer></ChartCard>
+      <ChartCard title="Distribution of % savings across selected trips"><ResponsiveContainer width="100%" height={260}><BarChart data={stats.histData} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}><CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" /><XAxis dataKey="bucket" tick={{ fill: 'var(--color-muted)', fontSize: 10 }} stroke="var(--color-border)" /><YAxis tick={{ fill: 'var(--color-muted)', fontSize: 11 }} stroke="var(--color-border)" allowDecimals={false} /><Tooltip contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', fontSize: 12 }} /><Legend wrapperStyle={{ fontSize: 11 }} />{type === 'one_way' || type === 'one_way_unfair' ? <Bar dataKey={histogramKeyForType(type)} name={type === 'one_way' ? 'One-way incl. top-up (fair)' : 'One-way without top-up (unfair)'} fill={type === 'one_way_unfair' ? 'var(--color-muted)' : 'var(--color-accent)'} /> : <Bar dataKey="count" name="Trips incl. top-up" fill="var(--color-accent)" radius={[4, 4, 0, 0]}>{stats.histData.map((bucket) => <Cell key={bucket.bucket} fill="var(--color-accent)" />)}</Bar>}</BarChart></ResponsiveContainer></ChartCard>
     </div>
   )
 }
