@@ -1,138 +1,252 @@
-"""Build round-trip and multi-city chained fuel benchmark scenarios."""
+"""Build the deduplicated multi-leg benchmark snapshot."""
+import hashlib
 import json
+import re
 import statistics
 import time
+from datetime import datetime, timezone
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from router.exceptions import UpstreamServiceError
-from router.management.commands.build_benchmark_routes import HUB_CITIES, _select_routes, _solve_and_render
-from router.services import baseline_graph, corridor, fuel_graph, geocoding, routing, station_store, route_geometry
+from router.management.commands.build_benchmark_routes import HUB_CITIES, _solve_and_render
+from router.services import baseline_graph, corridor, fuel_graph, geocoding, route_geometry, routing, station_store
+
+REPEATS = (1, 2, 4, 6)
 
 
-def _percent_saved(optimal, baseline):
-    return ((baseline - optimal) / baseline * 100.0) if baseline else 0.0
+def _route_id(waypoints):
+    raw = json.dumps(waypoints, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:20]
+
+
+def _slug(city):
+    return re.sub(r"[^a-z0-9]+", "-", city.lower()).strip("-")
+
+
+def _summary_record(trips):
+    values = [t["pct_saved"] for t in trips if t["pct_saved"] is not None]
+    return {
+        "n": len(values),
+        "mean_pct_saved": round(statistics.mean(values), 2) if values else 0.0,
+        "median_pct_saved": round(statistics.median(values), 2) if values else 0.0,
+        "total_saved": round(sum(
+            t["baseline"]["total_fuel_cost"] - t["optimal"]["total_fuel_cost"]
+            for t in trips if t["optimal"]["feasible"] and t["baseline"]["feasible"]
+        ), 2),
+        "infeasible_optimal": sum(not t["optimal"]["feasible"] for t in trips),
+        "infeasible_baseline": sum(not t["baseline"]["feasible"] for t in trips),
+    }
+
+
+def _empty_side(solve, starting_range):
+    return {
+        "solve": solve, "feasible": True, "infeasible_reason": None,
+        "total_fuel_cost": 0.0, "return_full_cost": 0.0, "num_stops": 0,
+        "avg_price_per_gallon": 0.0, "total_detour_miles": 0.0,
+        "legs": [], "range": starting_range, "stop_gallons": 0.0, "stop_cost": 0.0,
+    }
 
 
 class Command(BaseCommand):
-    help = "Build chained round-trip and multi-city benchmark scenarios."
+    help = "Build round-trip x1/x2/x4/x6 and multi-city benchmark data."
 
     def handle(self, *args, **options):
-        stations = station_store.get_stations()
+        one_way_path = settings.BASE_DIR / "data" / "benchmark_routes.json"
+        with open(one_way_path, encoding="utf-8") as f:
+            one_way = json.load(f)
         coords = {}
-        for city, approx in HUB_CITIES.items():
+        for city, approximate in HUB_CITIES.items():
             try:
                 coords[city] = geocoding.geocode(city)
-            except UpstreamServiceError:
-                coords[city] = approx
+            except UpstreamServiceError as exc:
+                self.stdout.write(self.style.WARNING(f"geocode failed for {city}; using hub coordinates: {exc}"))
+                coords[city] = approximate
             time.sleep(0.2)
 
-        entries = []
-        routes = _select_routes()
-        for start, finish, approx_distance, _band in routes:
-            if approx_distance <= 500:
-                continue
-            for repeats in (1, 3):
-                cities = [start, finish] * repeats + [start]
-                entries.append(self._build_entry("round_trip", cities, coords, stations))
+        stations = station_store.get_stations()
+        route_store, trips = {}, []
+        pairs = [e for e in one_way if e["distance_miles"] > 500]
+        for pair in pairs:
+            a, b = pair["start"], pair["finish"]
+            for repeats in REPEATS:
+                chain = [a, b] * repeats + [a]
+                trip_id = f"rt-x{repeats}-{_slug(a)}-{_slug(b)}-s500"
+                trips.append(self._build_trip("round_trip", repeats, chain, 500.0,
+                                               trip_id, coords, stations, route_store))
 
-        # Ten deterministic 3–4 city cycles drawn from the same benchmark hub list.
+        partial_pairs = []
+        for band in ("medium", "long", "very_long"):
+            partial_pairs.extend([e for e in pairs if e.get("band") == band][:2])
+        for pair in partial_pairs:
+            a, b = pair["start"], pair["finish"]
+            for repeats in (1, 2):
+                chain = [a, b] * repeats + [a]
+                trip_id = f"rt-x{repeats}-{_slug(a)}-{_slug(b)}-s150"
+                trips.append(self._build_trip("round_trip", repeats, chain, 150.0,
+                                               trip_id, coords, stations, route_store))
+
         hubs = list(HUB_CITIES)
         for i in range(10):
-            size = 3 + (i % 2)
-            selected = [hubs[(i * 2 + j * 3) % len(hubs)] for j in range(size)]
-            if len(set(selected)) != len(selected):
-                selected = list(dict.fromkeys(selected))
-            cities = selected + [selected[0]]
-            entries.append(self._build_entry("multi_city", cities, coords, stations))
+            size = 3 + i % 2
+            selected = list(dict.fromkeys(hubs[(i * 2 + j * 3) % len(hubs)] for j in range(size)))
+            chain = selected + [selected[0]]
+            trip_id = f"mc-{i + 1:02d}-{_slug(chain[0])}-s500"
+            trips.append(self._build_trip("multi_city", None, chain, 500.0,
+                                           trip_id, coords, stations, route_store))
 
-        out_path = settings.BASE_DIR / "data" / "benchmark_round_trips.json"
-        with open(out_path, "w", encoding="utf-8") as f:
-            json.dump(entries, f, indent=1)
-        self._summary(entries)
-        self.stdout.write(self.style.SUCCESS(f"wrote {len(entries)} entries to {out_path}"))
-
-    def _build_entry(self, kind, cities, coords, stations):
-        algorithms = {
-            "optimal": {"solve": fuel_graph.solve, "fuel_at_start": settings.DEFAULT_RANGE_MILES, "cost": 0.0, "legs": []},
-            "baseline": {"solve": baseline_graph.solve, "fuel_at_start": settings.DEFAULT_RANGE_MILES, "cost": 0.0, "legs": []},
+        summary = self._summaries(trips, one_way)
+        payload = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "routes": route_store,
+            "summary": summary,
+            "trips": trips,
         }
-        entry = {"type": kind, "cities": cities, "round_trips": (len(cities) - 1) // 2 if kind == "round_trip" else None,
-                 "legs": [], "feasible": True, "reason": None}
+        out = settings.BASE_DIR / "data" / "benchmark_round_trips.json"
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(payload, f, separators=(",", ":"))
+        for group, values in summary.items():
+            self.stdout.write(
+                f"{group}: n={values['n']}, mean={values['mean_pct_saved']:.2f}%, "
+                f"median={values['median_pct_saved']:.2f}%, total_saved={values['total_saved']:.2f}, "
+                f"infeasible_optimal={values['infeasible_optimal']}, "
+                f"infeasible_baseline={values['infeasible_baseline']}"
+            )
+        self.stdout.write(self.style.SUCCESS(
+            f"wrote {len(trips)} trips and {len(route_store)} unique route lines "
+            f"to {out} ({out.stat().st_size:,} bytes)"
+        ))
+
+    def _build_trip(self, kind, repeats, chain, starting_range, trip_id, coords, stations, route_store):
+        sides = {
+            "optimal": _empty_side(fuel_graph.solve, starting_range),
+            "baseline": _empty_side(baseline_graph.solve, starting_range),
+        }
+        total_distance = 0.0
         final_candidates = []
-        for start, finish in zip(cities, cities[1:]):
+        for start, finish in zip(chain, chain[1:]):
             try:
-                base_route = routing.get_route(coords[start], coords[finish])
+                base = routing.get_route(coords[start], coords[finish])
             except UpstreamServiceError as exc:
-                entry.update(feasible=False, reason=f"route {start}->{finish} failed: {exc}")
+                for side in sides.values():
+                    if side["feasible"]:
+                        side["feasible"] = False
+                        side["infeasible_reason"] = f"route {start}->{finish} failed: {exc}"
                 break
-            candidates = corridor.filter_candidates(base_route["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES)
+            total_distance += base["distance_miles"]
+            candidates = corridor.filter_candidates(base["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES)
             final_candidates = candidates
-            leg_record = {"start": start, "finish": finish, "distance_miles": round(base_route["distance_miles"], 1), "results": {}}
-            for key, state in algorithms.items():
-                if state.get("failed"):
+            for name, side in sides.items():
+                if not side["feasible"]:
                     continue
-                result = _solve_and_render(state["solve"], candidates, base_route["distance_miles"],
-                                           coords[start], coords[finish], state["fuel_at_start"],
-                                           base_route["leg_miles"])
+                start_range = side["range"]
+                try:
+                    result = _solve_and_render(
+                        side["solve"], candidates, base["distance_miles"], coords[start], coords[finish],
+                        start_range, base["leg_miles"],
+                    )
+                except UpstreamServiceError as exc:
+                    side["feasible"] = False
+                    side["infeasible_reason"] = f"route through stops for {start}->{finish} failed: {exc}"
+                    continue
                 if not result["feasible"]:
-                    entry.update(feasible=False, reason=result["infeasible_reason"])
-                range_start = state["fuel_at_start"]
-                if result["feasible"]:
-                    range_end = (settings.DEFAULT_RANGE_MILES - result["last_leg_miles"]
-                                 if result["num_stops"] else range_start - result["distance_miles"])
-                    range_end = max(0.0, range_end)
+                    side["feasible"] = False
+                    side["infeasible_reason"] = result["infeasible_reason"]
+                    end_range = None
                 else:
-                    range_end = None
-                leg_record["results"][key] = {
-                    "feasible": result["feasible"], "stops": result["fuel_stops"]["features"],
-                    "cost": result["total_fuel_cost"], "fuel_at_start": round(range_start, 2),
-                    "fuel_at_end": round(range_end, 2) if range_end is not None else None,
-                    "distance_miles": result["distance_miles"], "fuel_warning": result["fuel_warning"],
-                    "route": {"type": "LineString", "coordinates": route_geometry.simplify_route(result["route_coordinates"] or base_route["coordinates"])},
-                }
-                state["cost"] += result["total_fuel_cost"]
-                state["fuel_at_start"] = range_end if range_end is not None else 0.0
-                if not result["feasible"]:
-                    state["failed"] = True
-            entry["legs"].append(leg_record)
-            if all(state.get("failed") for state in algorithms.values()):
-                break
+                    end_range = (
+                        settings.DEFAULT_RANGE_MILES - result["last_leg_miles"]
+                        if result["num_stops"] else start_range - result["distance_miles"]
+                    )
+                    end_range = max(0.0, end_range)
 
-        if entry["feasible"] and entry["legs"]:
-            final_city = cities[-1]
-            for key, state in algorithms.items():
-                nearby = [s for s in final_candidates if corridor.haversine_miles(
-                    s["lat"], s["lon"], *coords[final_city]) <= 40]
-                prices = [s["price_per_gallon"] for s in (nearby or final_candidates)]
-                average_price = sum(prices) / len(prices) if prices else 0.0
-                gallons = max(0.0, settings.DEFAULT_RANGE_MILES - state["fuel_at_start"]) / settings.MILES_PER_GALLON
-                state["cost"] += gallons * average_price
-                state["return_full_cost"] = gallons * average_price
-            entry["optimal_total_cost"] = round(algorithms["optimal"]["cost"], 2)
-            entry["baseline_total_cost"] = round(algorithms["baseline"]["cost"], 2)
-            entry["total_costs"] = {
-                "optimal": entry["optimal_total_cost"], "baseline": entry["baseline_total_cost"],
-                "optimal_return_full_cost": round(algorithms["optimal"].get("return_full_cost", 0.0), 2),
-                "baseline_return_full_cost": round(algorithms["baseline"].get("return_full_cost", 0.0), 2),
-            }
-            entry["percent_saved"] = round(_percent_saved(entry["optimal_total_cost"], entry["baseline_total_cost"]), 2)
-        elif entry["legs"]:
-            entry["optimal_total_cost"] = round(algorithms["optimal"]["cost"], 2)
-            entry["baseline_total_cost"] = round(algorithms["baseline"]["cost"], 2)
-            entry["total_costs"] = {"optimal": entry["optimal_total_cost"], "baseline": entry["baseline_total_cost"]}
-        return entry
+                features = result["fuel_stops"]["features"]
+                station_points = [[f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]] for f in features]
+                waypoints = [list(coords[start]), *station_points, list(coords[finish])]
+                route_key = _route_id(waypoints)
+                route_store.setdefault(
+                    route_key,
+                    route_geometry.simplify_route(result["route_coordinates"] or base["coordinates"]),
+                )
+                side["legs"].append({
+                    "from": start, "to": finish,
+                    "distance_miles": round(result["distance_miles"], 2),
+                    "start_range_miles": round(start_range, 2),
+                    "end_range_miles": round(end_range, 2) if end_range is not None else None,
+                    "fuel_cost": round(result["total_fuel_cost"], 2),
+                    "num_stops": result["num_stops"], "fuel_warning": result["fuel_warning"],
+                    "route_id": route_key, "fuel_stops": result["fuel_stops"],
+                })
+                side["total_fuel_cost"] += result["total_fuel_cost"]
+                side["num_stops"] += result["num_stops"]
+                side["total_detour_miles"] += result["total_detour_miles"]
+                for feature in features:
+                    p = feature["properties"]
+                    side["stop_gallons"] += p["gallons_purchased"]
+                    side["stop_cost"] += p["cost"]
+                if end_range is not None:
+                    side["range"] = end_range
 
-    def _summary(self, entries):
-        groups = {
-            "1 round trip": [e for e in entries if e["type"] == "round_trip" and e.get("round_trips") == 1],
-            "3 round trips": [e for e in entries if e["type"] == "round_trip" and e.get("round_trips") == 3],
-            "multi-city chains": [e for e in entries if e["type"] == "multi_city"],
+        for side in sides.values():
+            if side["feasible"]:
+                close = [s for s in final_candidates if corridor.haversine_miles(
+                    s["lat"], s["lon"], *coords[chain[-1]]
+                ) <= 40]
+                prices = [s["price_per_gallon"] for s in (close or final_candidates)]
+                avg = sum(prices) / len(prices) if prices else 0.0
+                side["return_full_cost"] = (
+                    max(0.0, settings.DEFAULT_RANGE_MILES - side["range"])
+                    / settings.MILES_PER_GALLON * avg
+                )
+                side["total_fuel_cost"] += side["return_full_cost"]
+            gallons = side.pop("stop_gallons")
+            stop_cost = side.pop("stop_cost")
+            side["avg_price_per_gallon"] = round(stop_cost / gallons, 2) if gallons else 0.0
+            side["total_detour_miles"] = round(side["total_detour_miles"], 2)
+            side["return_full_cost"] = round(side["return_full_cost"], 2)
+            side["total_fuel_cost"] = round(side["total_fuel_cost"], 2)
+            side.pop("solve")
+            side.pop("range")
+
+        optimal, baseline = sides["optimal"], sides["baseline"]
+        pct = None
+        if optimal["feasible"] and baseline["feasible"] and baseline["total_fuel_cost"] > 0:
+            pct = (baseline["total_fuel_cost"] - optimal["total_fuel_cost"]) / baseline["total_fuel_cost"] * 100
+        return {
+            "id": trip_id, "kind": kind, "repeats": repeats,
+            "starting_range_miles": float(starting_range), "cities": chain,
+            "total_distance_miles": round(total_distance, 2),
+            "pct_saved": round(pct, 2) if pct is not None else None,
+            "optimal": optimal, "baseline": baseline,
         }
-        for label, group in groups.items():
-            values = [e["percent_saved"] for e in group if e.get("feasible") and "percent_saved" in e]
-            if values:
-                self.stdout.write(f"{label}: mean {statistics.mean(values):.2f}%, median {statistics.median(values):.2f}% (n={len(values)})")
-            else:
-                self.stdout.write(f"{label}: no feasible entries")
+
+    @staticmethod
+    def _summaries(trips, one_way):
+        groups = {
+            f"one_way@{r}": [] for r in (500, 50, 150, 300)
+        }
+        groups.update({
+            f"round_trip_x{r}@{fuel}": []
+            for fuel, repeats in ((500, REPEATS), (150, (1, 2)))
+            for r in repeats
+        })
+        groups["multi_city@500"] = []
+        for e in one_way:
+            fuel = int(e.get("starting_range_miles", 500))
+            group = f"one_way@{fuel}"
+            if group not in groups:
+                continue
+            opt, base = e["optimal"], e["baseline"]
+            pct = None
+            if opt["feasible"] and base["feasible"] and base["total_fuel_cost"] > 0:
+                pct = (base["total_fuel_cost"] - opt["total_fuel_cost"]) / base["total_fuel_cost"] * 100
+            groups[group].append({"pct_saved": pct, "optimal": opt, "baseline": base})
+        for trip in trips:
+            group = (
+                f"multi_city@{int(trip['starting_range_miles'])}"
+                if trip["kind"] == "multi_city"
+                else f"round_trip_x{trip['repeats']}@{int(trip['starting_range_miles'])}"
+            )
+            groups.setdefault(group, []).append(trip)
+        return {group: _summary_record(values) for group, values in groups.items()}
