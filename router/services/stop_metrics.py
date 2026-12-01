@@ -13,10 +13,27 @@ def reprice_with_real_legs(stops: list[dict], leg_miles: list[float], starting_r
     for i, stop in enumerate(stops):
         gallons = leg_miles[i] / settings.MILES_PER_GALLON
         if i == 0:
-            gallons += (settings.DEFAULT_RANGE_MILES - starting_range_miles) / settings.MILES_PER_GALLON
+            gallons += max(0.0, settings.DEFAULT_RANGE_MILES - starting_range_miles) / settings.MILES_PER_GALLON
         stop["gallons_purchased"] = gallons
         stop["cost"] = gallons * stop["price_per_gallon"]
     return {"total_fuel_cost": sum(s["cost"] for s in stops), **compute(stops)}
+
+
+def starting_fuel_infeasible_reason(candidates, starting_range_miles: float) -> str:
+    """Explain when the initial tank cannot reach any available corridor station."""
+    if not candidates:
+        return (
+            f"starting fuel ({starting_range_miles:g} mi) can't reach any station; "
+            "no stations are within the route corridor"
+        )
+    nearest = min(
+        c["distance_into_trip_miles"] + c["distance_from_route_miles"]
+        for c in candidates
+    )
+    return (
+        f"starting fuel ({starting_range_miles:g} mi) can't reach any station; "
+        f"nearest is {nearest:.1f} mi away incl. detour"
+    )
 
 
 def compute(stops: list[dict]) -> dict:

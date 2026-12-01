@@ -35,6 +35,15 @@ def test_part_full_start_pays_missing_fuel_at_first_stop():
     assert full["total_fuel_cost"] == 160.0
 
 
+def test_reports_when_starting_fuel_cannot_reach_a_station():
+    plan = fuel_graph.solve([_candidate(10, 3.0, offset=8.4)], 900, 15)
+
+    assert plan["feasible"] is False
+    assert plan["infeasible_reason"] == (
+        "starting fuel (15 mi) can't reach any station; nearest is 18.4 mi away incl. detour"
+    )
+
+
 def test_picks_cheaper_station_over_nearer_pricier_one():
     # 950mi trip, range 500. Two reachable stations around the 500mi cliff:
     # a nearby expensive one (480mi) and a cheaper one a bit further but still

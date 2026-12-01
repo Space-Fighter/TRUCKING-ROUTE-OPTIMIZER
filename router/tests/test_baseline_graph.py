@@ -32,6 +32,15 @@ def test_first_stop_pays_missing_starting_fuel():
     assert full["total_fuel_cost"] == 160.0
 
 
+def test_reports_when_starting_fuel_cannot_reach_a_station():
+    plan = baseline_graph.solve([_candidate(10, 3.0, offset=8.4)], 900, 15)
+
+    assert plan["feasible"] is False
+    assert plan["infeasible_reason"] == (
+        "starting fuel (15 mi) can't reach any station; nearest is 18.4 mi away incl. detour"
+    )
+
+
 def test_ignores_reachable_station_before_the_25pct_trigger():
     # Full 500mi tank -> trigger at 500 - 125 = 375mi. A station at 100mi is
     # reachable but the driver isn't looking for gas yet; one at 400mi is past

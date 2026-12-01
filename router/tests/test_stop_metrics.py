@@ -18,6 +18,15 @@ def test_reprice_uses_purchased_legs_and_does_not_charge_final_leg():
     assert result["num_stops"] == 2
 
 
+def test_reprice_clamps_top_up_when_starting_range_exceeds_capacity():
+    stops = [{"price_per_gallon": 4.0, "distance_from_route_miles": 0.0}]
+
+    result = reprice_with_real_legs(stops, [100.0, 20.0], 800.0)
+
+    assert stops[0]["gallons_purchased"] == 10.0
+    assert result["total_fuel_cost"] == 40.0
+
+
 def test_route_simplifier_preserves_shape_and_endpoints():
     route = [[0, 0], [0.001, 0.000001], [0.002, 0]]
     simplified = simplify_route(route, tolerance_miles=0.05)

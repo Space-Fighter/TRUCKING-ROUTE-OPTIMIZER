@@ -116,7 +116,8 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
     # Both solve() functions already short-circuit internally when
     # distance_miles <= starting_range_miles, so no special-casing is needed
     # here -- same call shape either way.
-    starting_range_miles = starting_range_miles or settings.DEFAULT_RANGE_MILES
+    if starting_range_miles is None:
+        starting_range_miles = settings.DEFAULT_RANGE_MILES
     plan = solve(candidates, distance_miles, starting_range_miles)
     estimated_total_fuel_cost = plan["total_fuel_cost"]
 

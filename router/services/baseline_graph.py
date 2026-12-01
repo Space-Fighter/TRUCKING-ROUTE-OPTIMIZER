@@ -98,20 +98,26 @@ def solve(candidates, total_distance_miles, starting_range_miles):
 
         station, hop = _nearest_past_trigger(current_distance, current_max_range, sorted_candidates)
         if station is None:
-            next_ahead = min(
-                (c["distance_into_trip_miles"] for c in sorted_candidates
-                 if c["distance_into_trip_miles"] > current_distance),
-                default=total_distance_miles,
-            )
+            if not stops and not any(
+                _hop_miles(0.0, c) <= starting_range_miles for c in sorted_candidates
+            ):
+                reason = stop_metrics.starting_fuel_infeasible_reason(candidates, starting_range_miles)
+            else:
+                next_ahead = min(
+                    (c["distance_into_trip_miles"] for c in sorted_candidates
+                     if c["distance_into_trip_miles"] > current_distance),
+                    default=total_distance_miles,
+                )
+                reason = (
+                    f"baseline driver found no reachable station past the 25%-remaining "
+                    f"trigger point at mile {current_distance:.1f} (next candidate, if any, "
+                    f"is at mile {next_ahead:.1f}, beyond the {current_max_range:.0f}mi tank range)"
+                )
             return {
                 "feasible": False,
                 "stops": [],
                 "total_fuel_cost": 0.0,
-                "infeasible_reason": (
-                    f"baseline driver found no reachable station past the 25%-remaining "
-                    f"trigger point at mile {current_distance:.1f} (next candidate, if any, "
-                    f"is at mile {next_ahead:.1f}, beyond the {current_max_range:.0f}mi tank range)"
-                ),
+                "infeasible_reason": reason,
                 **stop_metrics.EMPTY,
             }
 

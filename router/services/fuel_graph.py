@@ -149,15 +149,19 @@ def solve(candidates, total_distance_miles, starting_range_miles):
 
     total_cost, path = _dijkstra(adjacency, 0, finish_idx)
     if path is None:
-        gap_start, gap_end = _find_gap(nodes, starting_range_miles)
+        if not any(_hop_miles(nodes[0], node) <= starting_range_miles for node in nodes[1:-1]):
+            reason = stop_metrics.starting_fuel_infeasible_reason(candidates, starting_range_miles)
+        else:
+            gap_start, gap_end = _find_gap(nodes, starting_range_miles)
+            reason = (
+                f"no station within the corridor connects mile {gap_start:.1f} "
+                f"to mile {gap_end:.1f} (gap of {gap_end - gap_start:.1f}mi exceeds range)"
+            )
         return {
             "feasible": False,
             "stops": [],
             "total_fuel_cost": 0.0,
-            "infeasible_reason": (
-                f"no station within the corridor connects mile {gap_start:.1f} "
-                f"to mile {gap_end:.1f} (gap of {gap_end - gap_start:.1f}mi exceeds range)"
-            ),
+            "infeasible_reason": reason,
             **stop_metrics.EMPTY,
         }
 
