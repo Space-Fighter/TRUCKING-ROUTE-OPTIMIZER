@@ -124,6 +124,7 @@ def test_infeasible_when_nothing_reachable_past_the_trigger():
     assert plan["feasible"] is False
     assert plan["stops"] == []
     assert "400.0" in plan["infeasible_reason"]
+    assert "before the 375.0mi trigger" in plan["infeasible_reason"]
 
 
 def test_metrics_weighted_average_and_detour_total():

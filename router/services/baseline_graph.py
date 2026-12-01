@@ -105,15 +105,27 @@ def solve(candidates, total_distance_miles, starting_range_miles):
                     candidates, starting_range_miles, settings.FUEL_RESERVE_MILES
                 )
             else:
-                next_ahead = min(
-                    (c["distance_into_trip_miles"] for c in sorted_candidates
-                     if c["distance_into_trip_miles"] > current_distance),
-                    default=total_distance_miles,
-                )
+                ahead = [c for c in sorted_candidates if c["distance_into_trip_miles"] > current_distance]
+                next_candidate = min(ahead, key=lambda c: c["distance_into_trip_miles"], default=None)
+                trigger_hop = current_max_range - REFUEL_THRESHOLD_FRACTION * settings.DEFAULT_RANGE_MILES
+                if next_candidate is None:
+                    detail = "there is no later station in the route corridor"
+                else:
+                    next_hop = _hop_miles(current_distance, next_candidate)
+                    if next_hop <= current_max_range - settings.FUEL_RESERVE_MILES and next_hop < trigger_hop:
+                        detail = (
+                            f"the next station is at mile {next_candidate['distance_into_trip_miles']:.1f} "
+                            f"({next_hop:.1f}mi away), before the {trigger_hop:.1f}mi trigger"
+                        )
+                    else:
+                        usable_range = current_max_range - settings.FUEL_RESERVE_MILES
+                        detail = (
+                            f"the next station is at mile {next_candidate['distance_into_trip_miles']:.1f} "
+                            f"({next_hop:.1f}mi away), beyond the {usable_range:.1f}mi usable range"
+                        )
                 reason = (
                     f"baseline driver found no reachable station past the 25%-remaining "
-                    f"trigger point at mile {current_distance:.1f} (next candidate, if any, "
-                    f"is at mile {next_ahead:.1f}, beyond the {current_max_range:.0f}mi tank range)"
+                    f"trigger point at mile {current_distance:.1f}; {detail}"
                 )
             return {
                 "feasible": False,
