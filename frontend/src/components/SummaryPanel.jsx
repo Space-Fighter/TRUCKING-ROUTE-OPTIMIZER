@@ -91,6 +91,13 @@ export default function SummaryPanel({
         baselineError={baselineError}
       />
 
+      {(result.fuel_warning || baselineResult?.fuel_warning) && (
+        <div className="space-y-1">
+          {result.fuel_warning && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-500">Optimal: {result.fuel_warning}</p>}
+          {baselineResult?.fuel_warning && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-500">Baseline: {baselineResult.fuel_warning}</p>}
+        </div>
+      )}
+
       <MapModeControl splitView={splitView} onToggleSplitView={onToggleSplitView} />
 
       <div className="mt-1 flex items-center justify-between px-1">
