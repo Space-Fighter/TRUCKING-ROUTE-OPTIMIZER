@@ -1,4 +1,4 @@
-from router.services.stop_metrics import fuel_warning_for_legs, reprice_with_real_legs
+from router.services.stop_metrics import fuel_warning_for_legs, reprice_with_real_legs, usable_start_range
 from router.services.route_geometry import simplify_route
 
 
@@ -16,6 +16,13 @@ def test_reprice_uses_purchased_legs_and_does_not_charge_final_leg():
     assert stops[1]["cost"] == 100.0
     assert result["total_fuel_cost"] == 140.0
     assert result["num_stops"] == 2
+
+
+def test_start_range_reserve_never_exceeds_available_fuel(settings):
+    settings.FUEL_RESERVE_MILES = 10
+    assert usable_start_range(500) == 490
+    assert usable_start_range(15) == 10
+    assert usable_start_range(9.85) == 9.85
 
 
 def test_reprice_clamps_top_up_when_starting_range_exceeds_capacity():

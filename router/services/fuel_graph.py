@@ -76,7 +76,11 @@ def _build_edges(nodes, starting_range_miles):
     """adjacency[i] = list of (j, cost)."""
     adjacency = [[] for _ in nodes]
     for i, a in enumerate(nodes):
-        reach = _range_for(a, starting_range_miles) - settings.FUEL_RESERVE_MILES
+        reach = (
+            stop_metrics.usable_start_range(starting_range_miles)
+            if a.kind == "start"
+            else settings.DEFAULT_RANGE_MILES - settings.FUEL_RESERVE_MILES
+        )
         for j in range(i + 1, len(nodes)):
             b = nodes[j]
             if _hop_miles(a, b) <= reach:
@@ -119,14 +123,18 @@ def _find_gap(nodes, starting_range_miles):
     """Reachability from `start` is a monotonic prefix in distance order (see
     .plans/fuel-router-spec.md), so the first stall point IS the blocking gap."""
     last_reachable_dist = 0.0
+    start_range = stop_metrics.usable_start_range(starting_range_miles)
     last_reachable_range = starting_range_miles
+    first_hop = True
     for node in nodes[1:]:
         hop = node.distance_miles - last_reachable_dist
         if node.kind == "station":
             hop += node.station["distance_from_route_miles"]
-        if hop <= last_reachable_range - settings.FUEL_RESERVE_MILES:
+        usable_range = start_range if first_hop else last_reachable_range - settings.FUEL_RESERVE_MILES
+        if hop <= usable_range:
             last_reachable_dist = node.distance_miles
             last_reachable_range = settings.DEFAULT_RANGE_MILES
+            first_hop = False
         else:
             return last_reachable_dist, node.distance_miles
     # Should not happen if Dijkstra already found no path, but keep a safe default.
@@ -139,7 +147,8 @@ def solve(candidates, total_distance_miles, starting_range_miles):
     infeasible_reason, plus num_stops/avg_price_per_gallon/total_detour_miles
     (see stop_metrics.py).
     """
-    if total_distance_miles <= starting_range_miles - settings.FUEL_RESERVE_MILES:
+    start_limit = stop_metrics.usable_start_range(starting_range_miles)
+    if total_distance_miles <= start_limit:
         return {"feasible": True, "stops": [], "total_fuel_cost": 0.0, "infeasible_reason": None,
                 **stop_metrics.EMPTY}
 
@@ -149,7 +158,7 @@ def solve(candidates, total_distance_miles, starting_range_miles):
 
     total_cost, path = _dijkstra(adjacency, 0, finish_idx)
     if path is None:
-        if not any(_hop_miles(nodes[0], node) <= starting_range_miles - settings.FUEL_RESERVE_MILES for node in nodes[1:-1]):
+        if not any(_hop_miles(nodes[0], node) <= start_limit for node in nodes[1:-1]):
             reason = stop_metrics.starting_fuel_infeasible_reason(
                 candidates, starting_range_miles, settings.FUEL_RESERVE_MILES
             )

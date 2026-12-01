@@ -53,7 +53,7 @@ def test_reports_when_starting_fuel_cannot_reach_a_station():
 
     assert plan["feasible"] is False
     assert plan["infeasible_reason"] == (
-        "starting fuel (15 mi) can't reach any station; nearest is 18.4 mi away incl. detour"
+        "starting fuel (15.0 mi) can't reach any station; nearest is 18.4 mi away incl. detour"
     )
 
 
@@ -68,7 +68,24 @@ def test_starting_fuel_detour_counts_toward_reachability(settings):
 def test_minimum_starting_fuel_returns_clear_infeasible_result():
     plan = fuel_graph.solve([_candidate(20, 4.0)], 900, 1)
     assert not plan["feasible"]
-    assert "starting fuel (1 mi) can't reach any station" in plan["infeasible_reason"]
+    assert "starting fuel (1.0 mi) can't reach any station" in plan["infeasible_reason"]
+
+
+def test_low_carryover_can_reach_nearby_station_with_bounded_reserve():
+    candidates = [
+        _candidate(0.6, 4.0, "near-start"),
+        _candidate(490, 4.0, "bridge"),
+    ]
+    plan = fuel_graph.solve(candidates, 900, 9.85)
+    assert plan["feasible"]
+    assert plan["stops"][0]["name"] == "near-start"
+
+
+def test_low_start_fuel_reports_nearest_station_gap_to_one_decimal():
+    plan = fuel_graph.solve([_candidate(0, 4.0, offset=6.0)], 900, 4.37)
+    assert not plan["feasible"]
+    assert "starting fuel (4.4 mi) can't reach any station" in plan["infeasible_reason"]
+    assert "nearest is 6.0 mi away" in plan["infeasible_reason"]
 
 
 def test_optimal_solver_accounts_for_top_up_when_selecting_first_station(settings):

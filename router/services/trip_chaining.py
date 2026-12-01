@@ -76,7 +76,10 @@ def run_chained_trip(cities, coords, starting_range_miles, solve, *, route_fn=No
                 ))
                 plan["total_detour_miles"] = final["distance_miles"] - distance
             total_distance += final["distance_miles"]
-            warning = stop_metrics.fuel_warning_for_legs(final["leg_miles"], range_left)
+            warning = (
+                stop_metrics.fuel_warning_for_legs(final["leg_miles"], range_left)
+                if plan["feasible"] else None
+            )
             feasible = plan["feasible"]
             end_range = None
             if feasible:

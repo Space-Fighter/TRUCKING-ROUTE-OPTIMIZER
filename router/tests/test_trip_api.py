@@ -68,3 +68,24 @@ def test_chain_service_preserves_zero_fuel_and_never_goes_negative():
     )
     assert seen_ranges == [500.0, 0.0]
     assert [leg["end_range_miles"] for leg in side["legs"]] == [0.0, 0.0]
+
+
+def test_infeasible_chain_leg_has_no_fuel_warning():
+    def route(points):
+        return {
+            "coordinates": [[points[0][1], points[0][0]], [points[-1][1], points[-1][0]]],
+            "distance_miles": 823.2, "leg_miles": [823.2],
+        }
+
+    def infeasible_solver(*args):
+        return {
+            "feasible": False, "stops": [], "total_fuel_cost": 0.0,
+            "infeasible_reason": "starting range too low", "num_stops": 0,
+            "avg_price_per_gallon": 0.0, "total_detour_miles": 0.0,
+        }
+
+    side, _ = run_chained_trip(
+        ["A", "B"], {"A": (40.0, -90.0), "B": (41.0, -91.0)},
+        9.8, infeasible_solver, route_fn=route, stations=[],
+    )
+    assert side["legs"][0]["fuel_warning"] is None

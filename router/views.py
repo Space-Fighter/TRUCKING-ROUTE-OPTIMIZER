@@ -91,12 +91,12 @@ def _run_pipeline(data, solve):
         return Response({"detail": str(exc)}, status=502)
 
     distance_miles = route["distance_miles"]
-    fuel_warning = stop_metrics.fuel_warning_for_legs(route["leg_miles"], data["starting_range_miles"])
+    fuel_warning = None
     estimated_total_fuel_cost = None
     starting_range_miles = data["starting_range_miles"]
     osrm_call_count = 1
 
-    if distance_miles <= starting_range_miles:
+    if distance_miles <= stop_metrics.usable_start_range(starting_range_miles):
         plan = {"feasible": True, "stops": [], "total_fuel_cost": 0.0, "infeasible_reason": None,
                 **stop_metrics.EMPTY}
     else:
@@ -124,6 +124,8 @@ def _run_pipeline(data, solve):
         plan["total_detour_miles"] = final_route["distance_miles"] - distance_miles
         distance_miles = final_route["distance_miles"]
         osrm_call_count = 2
+    if plan["feasible"] and not plan["stops"]:
+        fuel_warning = stop_metrics.fuel_warning_for_legs(route["leg_miles"], starting_range_miles)
     if estimated_total_fuel_cost is None:
         estimated_total_fuel_cost = plan["total_fuel_cost"]
 

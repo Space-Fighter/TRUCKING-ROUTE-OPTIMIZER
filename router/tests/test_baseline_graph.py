@@ -59,8 +59,31 @@ def test_reports_when_starting_fuel_cannot_reach_a_station():
 
     assert plan["feasible"] is False
     assert plan["infeasible_reason"] == (
-        "starting fuel (15 mi) can't reach any station; nearest is 18.4 mi away incl. detour"
+        "starting fuel (15.0 mi) can't reach any station; nearest is 18.4 mi away incl. detour"
     )
+
+
+def test_low_carryover_can_reach_a_nearby_station():
+    candidates = [
+        _candidate(0.6, 4.0, "near-start"),
+        _candidate(490, 4.0, "bridge"),
+    ]
+    plan = baseline_graph.solve(candidates, 900, 9.85)
+    assert plan["feasible"]
+    assert plan["stops"][0]["name"] == "near-start"
+
+
+def test_low_start_fuel_reports_a_station_beyond_starting_range():
+    plan = baseline_graph.solve([_candidate(0, 4.0, offset=6.0)], 900, 4.37)
+    assert not plan["feasible"]
+    assert "starting fuel (4.4 mi) can't reach any station" in plan["infeasible_reason"]
+    assert "nearest is 6.0 mi away" in plan["infeasible_reason"]
+
+
+def test_baseline_picks_station_projected_at_leg_start():
+    plan = baseline_graph.solve([_candidate(0.0, 4.0, "current-city")], 100, 38.3)
+    assert plan["feasible"]
+    assert [s["name"] for s in plan["stops"]] == ["current-city"]
 
 
 def test_reserve_reduces_reachable_hops_without_changing_trigger(settings):

@@ -147,7 +147,10 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
         "estimated_total_fuel_cost": round(estimated_total_fuel_cost, 2),
         "distance_miles": round(distance_miles, 1),
         "last_leg_miles": last_leg_miles,
-        "fuel_warning": stop_metrics.fuel_warning_for_legs(real_leg_miles, starting_range_miles),
+        "fuel_warning": (
+            stop_metrics.fuel_warning_for_legs(real_leg_miles, starting_range_miles)
+            if plan["feasible"] else None
+        ),
         "feasible": plan["feasible"],
         "infeasible_reason": plan["infeasible_reason"],
         "num_stops": plan["num_stops"],

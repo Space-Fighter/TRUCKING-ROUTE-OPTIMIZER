@@ -8,6 +8,12 @@ output — kept in one place rather than duplicated between the two modules.
 from django.conf import settings
 
 
+def usable_start_range(starting_range_miles: float, reserve_miles: float | None = None) -> float:
+    """Reachable range on the initial tank, without reserving more fuel than exists."""
+    reserve = settings.FUEL_RESERVE_MILES if reserve_miles is None else reserve_miles
+    return max(starting_range_miles - reserve, min(starting_range_miles, reserve))
+
+
 def reprice_with_real_legs(stops: list[dict], leg_miles: list[float], starting_range_miles: float) -> dict:
     """Reprice stops using OSRM legs, including the initial tank top-up."""
     for i, stop in enumerate(stops):
@@ -23,15 +29,19 @@ def starting_fuel_infeasible_reason(candidates, starting_range_miles: float, res
     """Explain when the initial tank cannot reach any available corridor station."""
     if not candidates:
         return (
-            f"starting fuel ({starting_range_miles:g} mi) can't reach any station; "
+            f"starting fuel ({starting_range_miles:.1f} mi) can't reach any station; "
             "no stations are within the route corridor"
         )
     nearest = min(
         c["distance_into_trip_miles"] + c["distance_from_route_miles"]
         for c in candidates
     )
-    reserve_note = f" while keeping a {reserve_miles:g} mi reserve" if reserve_miles > 0 and nearest <= starting_range_miles else ""
-    return (f"starting fuel ({starting_range_miles:g} mi) can't reach any station{reserve_note}; "
+    start_limit = usable_start_range(starting_range_miles, reserve_miles)
+    reserve_note = (
+        f" while keeping a {reserve_miles:g} mi reserve"
+        if reserve_miles > 0 and start_limit < nearest <= starting_range_miles else ""
+    )
+    return (f"starting fuel ({starting_range_miles:.1f} mi) can't reach any station{reserve_note}; "
             f"nearest is {nearest:.1f} mi away incl. detour")
 
 
