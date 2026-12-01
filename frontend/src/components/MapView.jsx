@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { Layers, Columns2, Map as MapIcon } from 'lucide-react'
+import { splitRouteAtDistance } from '../lib/geo.js'
 
 const ACCENT = '#e08a3e'
 const ROUTE_COLOR = '#4285f4'
 const BASELINE_COLOR = '#5b7a91'
+const STUCK_COLOR = '#f59e0b'
 
 function pinIcon(color, label) {
   return L.divIcon({
@@ -49,6 +51,22 @@ function baselineStopIcon(index) {
         box-shadow: 0 3px 8px rgba(15,23,42,0.3); border: 2px solid ${BASELINE_COLOR};
         color: ${BASELINE_COLOR}; font-size: 10px; font-weight: 700; font-family: Inter, sans-serif;
       "><span style="transform: rotate(-45deg);">${index}</span></div>
+    `,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+  })
+}
+
+function stuckIcon() {
+  return L.divIcon({
+    className: '',
+    html: `
+      <div style="
+        width: 22px; height: 22px; border-radius: 9999px;
+        background: ${STUCK_COLOR}; display:flex; align-items:center; justify-content:center;
+        box-shadow: 0 3px 8px rgba(15,23,42,0.35); border: 2px solid white;
+        color: white; font-size: 13px; font-weight: 800; font-family: Inter, sans-serif;
+      ">!</div>
     `,
     iconSize: [22, 22],
     iconAnchor: [11, 11],
@@ -140,15 +158,30 @@ function stopPopup(p, variant) {
   )
 }
 
-function RouteLayer({ result, satellite, variant, visible = true }) {
+function RouteLayer({ result, satellite, variant, visible = true, startingRangeMiles }) {
   const isBaseline = variant === 'baseline'
   const color = isBaseline ? BASELINE_COLOR : ROUTE_COLOR
   const iconFn = isBaseline ? baselineStopIcon : stopIcon
+  const infeasible = result?.feasible === false
 
+  const coordinates = result?.route?.coordinates
   const latlngs = useMemo(() => {
-    if (!result?.route?.coordinates) return []
-    return result.route.coordinates.map(([lon, lat]) => [lat, lon])
-  }, [result])
+    if (!coordinates) return []
+    return coordinates.map(([lon, lat]) => [lat, lon])
+  }, [coordinates])
+
+  // When the route couldn't be completed, draw only the portion the truck
+  // could actually cover on its starting range as the normal solid line, and
+  // the remaining gap to the destination as a thin dashed line — not the
+  // full A-to-B geometry as if the trip succeeded.
+  const split = useMemo(() => {
+    if (!infeasible || !coordinates) return null
+    const { reached, remaining } = splitRouteAtDistance(coordinates, startingRangeMiles || 500)
+    return {
+      reached: reached.map(([lon, lat]) => [lat, lon]),
+      remaining: remaining.map(([lon, lat]) => [lat, lon]),
+    }
+  }, [infeasible, coordinates, startingRangeMiles])
 
   const stops = useMemo(() => result?.fuel_stops?.features ?? [], [result])
 
@@ -156,24 +189,59 @@ function RouteLayer({ result, satellite, variant, visible = true }) {
 
   const startLatLng = latlngs[0]
   const finishLatLng = latlngs[latlngs.length - 1]
+  const stuckLatLng = split?.reached?.[split.reached.length - 1]
 
   return (
     <>
-      <Polyline
-        positions={latlngs}
-        pathOptions={{ color: '#ffffff', weight: isBaseline ? 7 : 8, opacity: satellite ? (isBaseline ? 0.7 : 0.85) : 0 }}
-      />
-      <Polyline
-        positions={latlngs}
-        pathOptions={
-          isBaseline
-            ? { color, weight: 4, opacity: 0.95, dashArray: '8 6' }
-            : { color, weight: 5, opacity: 0.95 }
-        }
-      />
+      {split ? (
+        <>
+          <Polyline
+            positions={split.reached}
+            pathOptions={{ color: '#ffffff', weight: isBaseline ? 7 : 8, opacity: satellite ? (isBaseline ? 0.7 : 0.85) : 0 }}
+          />
+          <Polyline
+            positions={split.reached}
+            pathOptions={
+              isBaseline
+                ? { color, weight: 4, opacity: 0.95, dashArray: '8 6' }
+                : { color, weight: 5, opacity: 0.95 }
+            }
+          />
+          <Polyline
+            positions={split.remaining}
+            pathOptions={{ color: '#ffffff', weight: 6, opacity: satellite ? 0.55 : 0 }}
+          />
+          <Polyline positions={split.remaining} pathOptions={{ color, weight: 3, opacity: 0.75, dashArray: '2 8' }} />
+        </>
+      ) : (
+        <>
+          <Polyline
+            positions={latlngs}
+            pathOptions={{ color: '#ffffff', weight: isBaseline ? 7 : 8, opacity: satellite ? (isBaseline ? 0.7 : 0.85) : 0 }}
+          />
+          <Polyline
+            positions={latlngs}
+            pathOptions={
+              isBaseline
+                ? { color, weight: 4, opacity: 0.95, dashArray: '8 6' }
+                : { color, weight: 5, opacity: 0.95 }
+            }
+          />
+        </>
+      )}
 
       {startLatLng && <Marker position={startLatLng} icon={pinIcon('#10b981', 'A')} />}
       {finishLatLng && <Marker position={finishLatLng} icon={pinIcon(ACCENT, 'B')} />}
+      {stuckLatLng && (
+        <Marker position={stuckLatLng} icon={stuckIcon()}>
+          <Popup>
+            <div className="min-w-[160px] font-sans text-xs text-muted">
+              <p className="font-semibold text-ink">Ran out of range here</p>
+              <p className="mt-1 leading-relaxed">{result.infeasible_reason || 'Could not reach a fuel stop in range.'}</p>
+            </div>
+          </Popup>
+        </Marker>
+      )}
 
       {stops.map((stop, i) => {
         const [lon, lat] = stop.geometry.coordinates
@@ -248,7 +316,7 @@ function RouteLegend({ activeRoute, onSelect }) {
   )
 }
 
-export default function MapView({ result, baselineResult, splitView, onToggleSplitView }) {
+export default function MapView({ result, baselineResult, splitView, onToggleSplitView, startingRangeMiles }) {
   const [satellite, setSatellite] = useState(true)
   const [activeRoute, setActiveRoute] = useState('optimal')
 
@@ -269,7 +337,7 @@ export default function MapView({ result, baselineResult, splitView, onToggleSpl
           <PaneLabel colorClass="bg-accent">Optimal</PaneLabel>
           <MapContainer center={[41.85, -97.0]} zoom={5} zoomControl={false} className="h-full w-full">
             <TileLayers satellite={satellite} />
-            <RouteLayer result={result} satellite={satellite} variant="optimal" />
+            <RouteLayer result={result} satellite={satellite} variant="optimal" startingRangeMiles={startingRangeMiles} />
             <InvalidateOnResize />
             {routeLatLngs.length > 0 && <FitBounds positions={routeLatLngs} />}
           </MapContainer>
@@ -278,7 +346,7 @@ export default function MapView({ result, baselineResult, splitView, onToggleSpl
           <PaneLabel colorClass="bg-baseline">Baseline</PaneLabel>
           <MapContainer center={[41.85, -97.0]} zoom={5} zoomControl={false} className="h-full w-full">
             <TileLayers satellite={satellite} />
-            <RouteLayer result={baselineResult} satellite={satellite} variant="baseline" />
+            <RouteLayer result={baselineResult} satellite={satellite} variant="baseline" startingRangeMiles={startingRangeMiles} />
             <InvalidateOnResize />
             {baselineLatLngs.length > 0 && <FitBounds positions={baselineLatLngs} />}
           </MapContainer>
@@ -299,8 +367,20 @@ export default function MapView({ result, baselineResult, splitView, onToggleSpl
     <div className="relative h-full w-full">
       <MapContainer center={[41.85, -97.0]} zoom={5} zoomControl={false} className="h-full w-full">
         <TileLayers satellite={satellite} />
-        <RouteLayer result={result} satellite={satellite} variant="optimal" visible={activeRoute === 'optimal'} />
-        <RouteLayer result={baselineResult} satellite={satellite} variant="baseline" visible={activeRoute === 'baseline'} />
+        <RouteLayer
+          result={result}
+          satellite={satellite}
+          variant="optimal"
+          visible={activeRoute === 'optimal'}
+          startingRangeMiles={startingRangeMiles}
+        />
+        <RouteLayer
+          result={baselineResult}
+          satellite={satellite}
+          variant="baseline"
+          visible={activeRoute === 'baseline'}
+          startingRangeMiles={startingRangeMiles}
+        />
         <InvalidateOnResize />
         {activeLatLngs.length > 0 && <FitBounds positions={activeLatLngs} />}
       </MapContainer>
