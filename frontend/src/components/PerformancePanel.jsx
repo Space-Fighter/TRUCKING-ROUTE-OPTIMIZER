@@ -190,6 +190,7 @@ export default function PerformancePanel() {
       : [-10, 10]
 
     return {
+      avgPct: selectedSummary?.mean_pct_saved ?? average(savedValues),
       avgDollarSaved: selectedSummary?.n > 0
         ? Number(selectedSummary.total_saved) / Number(selectedSummary.n)
         : null,
@@ -216,7 +217,8 @@ export default function PerformancePanel() {
         <FilterPills label="Trip type" items={TRIP_TYPES.filter((item) => item.id !== 'multi_city' || trips.some((trip) => trip.kind === 'multi_city')).map((item) => item.id)} value={type} onChange={setType} format={(id) => TRIP_TYPES.find((item) => item.id === id)?.label ?? id} />
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <MetricTile icon={<TrendingDown className="h-5 w-5" />} label={`${TRIP_TYPES.find((item) => item.id === type)?.label ?? type} · avg. % saved`} value={stats.avgPct == null ? '—' : `${Number(stats.avgPct).toFixed(1)}%`} />
         <MetricTile icon={<TrendingDown className="h-5 w-5" />} label={`${TRIP_TYPES.find((item) => item.id === type)?.label ?? type} · avg. $ saved`} value={stats.avgDollarSaved == null ? '—' : `$${Number(stats.avgDollarSaved).toFixed(2)}`} note="per comparable trip" />
         <MetricTile icon={<DollarSign className="h-5 w-5" />} label="Total $ saved" value={`$${Number(stats.totalSaved).toFixed(2)}`} />
         <MetricTile icon={<Hash className="h-5 w-5" />} label="Avg. stop-count diff" value={stats.avgStopDiff == null ? '—' : Number(stats.avgStopDiff).toFixed(1)} note="baseline − optimal" />
