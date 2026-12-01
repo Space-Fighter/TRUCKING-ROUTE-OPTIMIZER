@@ -14,7 +14,7 @@ from router.management.commands.build_benchmark_routes import HUB_CITIES
 from router.services import baseline_graph, fuel_graph, geocoding, route_geometry, routing, station_store
 from router.services.trip_chaining import run_chained_trip
 
-REPEATS = (1, 2, 4, 6)
+REPEATS = (1, 2, 3, 4)
 
 
 def _route_id(waypoints):
@@ -33,7 +33,8 @@ def _summary_record(trips):
         "mean_pct_saved": round(statistics.mean(values), 2) if values else 0.0,
         "median_pct_saved": round(statistics.median(values), 2) if values else 0.0,
         "total_saved": round(sum(
-            t["baseline"]["total_fuel_cost"] - t["optimal"]["total_fuel_cost"]
+            t["baseline"].get(t.get("summary_cost_key", "total_fuel_cost"), 0) -
+            t["optimal"].get(t.get("summary_cost_key", "total_fuel_cost"), 0)
             for t in trips if t["optimal"]["feasible"] and t["baseline"]["feasible"]
         ), 2),
         "infeasible_optimal": sum(not t["optimal"]["feasible"] for t in trips),
@@ -51,7 +52,7 @@ def _empty_side(solve, starting_range):
 
 
 class Command(BaseCommand):
-    help = "Build round-trip x1/x2/x4/x6 and multi-city benchmark data."
+    help = "Build round-trip x1/x2/x3/x4 and multi-city benchmark data."
 
     def handle(self, *args, **options):
         one_way_path = settings.BASE_DIR / "data" / "benchmark_routes.json"
@@ -154,7 +155,8 @@ class Command(BaseCommand):
     @staticmethod
     def _summaries(trips, one_way):
         groups = {
-            f"one_way@{r}": [] for r in (500, 50, 150, 300)
+            key: [] for r in (500, 50, 150, 300)
+            for key in (f"one_way@{r}", f"one_way_with_top_up@{r}")
         }
         groups.update({
             f"round_trip_x{r}@{fuel}": []
@@ -168,10 +170,15 @@ class Command(BaseCommand):
             if group not in groups:
                 continue
             opt, base = e["optimal"], e["baseline"]
-            pct = None
-            if opt["feasible"] and base["feasible"] and base["total_fuel_cost"] > 0:
-                pct = (base["total_fuel_cost"] - opt["total_fuel_cost"]) / base["total_fuel_cost"] * 100
-            groups[group].append({"pct_saved": pct, "optimal": opt, "baseline": base})
+            for group_key, cost_key in ((group, "total_fuel_cost"),
+                                        (group.replace("one_way@", "one_way_with_top_up@"), "total_cost_with_top_up")):
+                pct = None
+                no_trip_fuel = opt.get("total_fuel_cost", 0) == 0 and base.get("total_fuel_cost", 0) == 0
+                if (opt["feasible"] and base["feasible"] and base.get(cost_key, 0) > 0
+                        and not (cost_key == "total_cost_with_top_up" and no_trip_fuel)):
+                    pct = (base[cost_key] - opt[cost_key]) / base[cost_key] * 100
+                groups[group_key].append({"pct_saved": pct, "optimal": opt, "baseline": base,
+                                          "summary_cost_key": cost_key})
         for trip in trips:
             group = (
                 f"multi_city@{int(trip['starting_range_miles'])}"
