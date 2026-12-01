@@ -1,4 +1,5 @@
 from router.services.stop_metrics import reprice_with_real_legs
+from router.services.route_geometry import simplify_route
 
 
 def test_reprice_uses_purchased_legs_and_does_not_charge_final_leg():
@@ -15,3 +16,11 @@ def test_reprice_uses_purchased_legs_and_does_not_charge_final_leg():
     assert stops[1]["cost"] == 100.0
     assert result["total_fuel_cost"] == 140.0
     assert result["num_stops"] == 2
+
+
+def test_route_simplifier_preserves_shape_and_endpoints():
+    route = [[0, 0], [0.001, 0.000001], [0.002, 0]]
+    simplified = simplify_route(route, tolerance_miles=0.05)
+    assert simplified[0] == route[0]
+    assert simplified[-1] == route[-1]
+    assert len(simplified) == 2
