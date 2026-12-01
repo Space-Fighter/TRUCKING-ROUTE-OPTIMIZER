@@ -140,50 +140,7 @@ function stopPopup(p, variant) {
   )
 }
 
-// When the optimal and baseline routes share most of their path (common —
-// they usually only diverge near stop detours), drawing them directly on top
-// of each other reads as a single line, hiding whichever one is underneath.
-// Nudging each line a few pixels to either side of its true path — computed
-// in screen space so it stays a constant width at any zoom — keeps both
-// visible as parallel lines wherever they overlap, and collapses back
-// together automatically wherever the routes actually diverge.
-function useOffsetLatLngs(latlngs, offsetPx) {
-  const map = useMap()
-  const [offset, setOffset] = useState(latlngs)
-
-  useEffect(() => {
-    if (!offsetPx || latlngs.length < 2) {
-      setOffset(latlngs)
-      return
-    }
-
-    function recompute() {
-      const pts = latlngs.map(([lat, lng]) => map.latLngToLayerPoint([lat, lng]))
-      const shifted = pts.map((p, i) => {
-        const prev = pts[i - 1] || p
-        const next = pts[i + 1] || p
-        const dx = next.x - prev.x
-        const dy = next.y - prev.y
-        const len = Math.hypot(dx, dy) || 1
-        const nx = -dy / len
-        const ny = dx / len
-        return L.point(p.x + nx * offsetPx, p.y + ny * offsetPx)
-      })
-      setOffset(shifted.map((p) => {
-        const ll = map.layerPointToLatLng(p)
-        return [ll.lat, ll.lng]
-      }))
-    }
-
-    recompute()
-    map.on('zoom move', recompute)
-    return () => map.off('zoom move', recompute)
-  }, [latlngs, map, offsetPx])
-
-  return offset
-}
-
-function RouteLayer({ result, satellite, variant, offsetPx = 0, visible = true }) {
+function RouteLayer({ result, satellite, variant, visible = true }) {
   const isBaseline = variant === 'baseline'
   const color = isBaseline ? BASELINE_COLOR : ROUTE_COLOR
   const iconFn = isBaseline ? baselineStopIcon : stopIcon
@@ -192,8 +149,6 @@ function RouteLayer({ result, satellite, variant, offsetPx = 0, visible = true }
     if (!result?.route?.coordinates) return []
     return result.route.coordinates.map(([lon, lat]) => [lat, lon])
   }, [result])
-
-  const drawLatLngs = useOffsetLatLngs(latlngs, offsetPx)
 
   const stops = useMemo(() => result?.fuel_stops?.features ?? [], [result])
 
@@ -205,11 +160,11 @@ function RouteLayer({ result, satellite, variant, offsetPx = 0, visible = true }
   return (
     <>
       <Polyline
-        positions={drawLatLngs}
+        positions={latlngs}
         pathOptions={{ color: '#ffffff', weight: isBaseline ? 7 : 8, opacity: satellite ? (isBaseline ? 0.7 : 0.85) : 0 }}
       />
       <Polyline
-        positions={drawLatLngs}
+        positions={latlngs}
         pathOptions={
           isBaseline
             ? { color, weight: 4, opacity: 0.95, dashArray: '8 6' }
@@ -264,27 +219,29 @@ function PaneLabel({ children, colorClass }) {
   )
 }
 
-function RouteLegend({ showOptimal, showBaseline, onToggleOptimal, onToggleBaseline }) {
+// Exclusive — exactly one route shows at a time in single-map mode (picking
+// one hides the other), rather than independent show/hide toggles.
+function RouteLegend({ activeRoute, onSelect }) {
   return (
-    <div className="absolute left-3 top-3 z-[500] flex items-center gap-1.5">
+    <div className="absolute left-3 top-3 z-[500] flex items-center gap-1 rounded-lg bg-surface/95 p-1 shadow-sm ring-1 ring-border backdrop-blur-sm">
       <button
         type="button"
-        onClick={onToggleOptimal}
-        className={`flex items-center gap-1.5 rounded-lg bg-surface/95 px-2.5 py-1 text-[11px] font-semibold shadow-sm ring-1 ring-border backdrop-blur-sm transition ${
-          showOptimal ? 'text-ink' : 'text-muted/50'
+        onClick={() => onSelect('optimal')}
+        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+          activeRoute === 'optimal' ? 'bg-accent text-on-accent' : 'text-muted hover:text-ink'
         }`}
       >
-        <span className={`h-2 w-2 rounded-full bg-accent ${showOptimal ? '' : 'opacity-30'}`} />
+        <span className="h-2 w-2 rounded-full bg-accent" />
         Optimal
       </button>
       <button
         type="button"
-        onClick={onToggleBaseline}
-        className={`flex items-center gap-1.5 rounded-lg bg-surface/95 px-2.5 py-1 text-[11px] font-semibold shadow-sm ring-1 ring-border backdrop-blur-sm transition ${
-          showBaseline ? 'text-ink' : 'text-muted/50'
+        onClick={() => onSelect('baseline')}
+        className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+          activeRoute === 'baseline' ? 'bg-baseline text-on-accent' : 'text-muted hover:text-ink'
         }`}
       >
-        <span className={`h-2 w-2 rounded-full bg-baseline ${showBaseline ? '' : 'opacity-30'}`} />
+        <span className="h-2 w-2 rounded-full bg-baseline" />
         Baseline
       </button>
     </div>
@@ -293,8 +250,7 @@ function RouteLegend({ showOptimal, showBaseline, onToggleOptimal, onToggleBasel
 
 export default function MapView({ result, baselineResult, splitView, onToggleSplitView }) {
   const [satellite, setSatellite] = useState(true)
-  const [showOptimal, setShowOptimal] = useState(true)
-  const [showBaseline, setShowBaseline] = useState(true)
+  const [activeRoute, setActiveRoute] = useState('optimal')
 
   const routeLatLngs = useMemo(() => {
     if (!result?.route?.coordinates) return []
@@ -305,11 +261,6 @@ export default function MapView({ result, baselineResult, splitView, onToggleSpl
     if (!baselineResult?.route?.coordinates) return []
     return baselineResult.route.coordinates.map(([lon, lat]) => [lat, lon])
   }, [baselineResult])
-
-  const combinedLatLngs = useMemo(
-    () => [...routeLatLngs, ...baselineLatLngs],
-    [routeLatLngs, baselineLatLngs]
-  )
 
   if (splitView) {
     return (
@@ -342,23 +293,18 @@ export default function MapView({ result, baselineResult, splitView, onToggleSpl
     )
   }
 
+  const activeLatLngs = activeRoute === 'optimal' ? routeLatLngs : baselineLatLngs
+
   return (
     <div className="relative h-full w-full">
       <MapContainer center={[41.85, -97.0]} zoom={5} zoomControl={false} className="h-full w-full">
         <TileLayers satellite={satellite} />
-        <RouteLayer result={result} satellite={satellite} variant="optimal" offsetPx={-3} visible={showOptimal} />
-        <RouteLayer result={baselineResult} satellite={satellite} variant="baseline" offsetPx={3} visible={showBaseline} />
+        <RouteLayer result={result} satellite={satellite} variant="optimal" visible={activeRoute === 'optimal'} />
+        <RouteLayer result={baselineResult} satellite={satellite} variant="baseline" visible={activeRoute === 'baseline'} />
         <InvalidateOnResize />
-        {combinedLatLngs.length > 0 && <FitBounds positions={combinedLatLngs} />}
+        {activeLatLngs.length > 0 && <FitBounds positions={activeLatLngs} />}
       </MapContainer>
-      {(result || baselineResult) && (
-        <RouteLegend
-          showOptimal={showOptimal}
-          showBaseline={showBaseline}
-          onToggleOptimal={() => setShowOptimal((v) => !v)}
-          onToggleBaseline={() => setShowBaseline((v) => !v)}
-        />
-      )}
+      {(result || baselineResult) && <RouteLegend activeRoute={activeRoute} onSelect={setActiveRoute} />}
       <MapControls
         satellite={satellite}
         onToggleSatellite={() => setSatellite((s) => !s)}
