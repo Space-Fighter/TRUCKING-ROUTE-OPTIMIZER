@@ -46,10 +46,13 @@ export default function SearchCard({ initial, onPlan, loading, error, autoSubmit
   const [formError, setFormError] = useState(null)
 
   function getParams(mode = tripType) {
+    const trimmedStart = start.trim()
+    const trimmedFinish = finish.trim()
+    if (!trimmedStart) return null
+    if ((mode === 'one_way' || mode === 'round_trip') && !trimmedFinish) return null
+    if (mode === 'multi_city' && !stops.some((city) => city.trim())) return null
+
     const params = paramsFor(mode, { start, finish, repeats, range, stops, returnToStart })
-    if (!params.start || (mode === 'one_way' && !params.finish)) return null
-    if (mode === 'round_trip' && !params.finish) return null
-    if (mode === 'multi_city' && params.cities.length < (returnToStart ? 3 : 2)) return null
     return params
   }
 
