@@ -1,4 +1,4 @@
-from router.services.stop_metrics import reprice_with_real_legs
+from router.services.stop_metrics import fuel_warning_for_legs, reprice_with_real_legs
 from router.services.route_geometry import simplify_route
 
 
@@ -25,6 +25,13 @@ def test_reprice_clamps_top_up_when_starting_range_exceeds_capacity():
 
     assert stops[0]["gallons_purchased"] == 10.0
     assert result["total_fuel_cost"] == 40.0
+
+
+def test_real_leg_warning_identifies_over_range_stop_and_finish():
+    warning = fuel_warning_for_legs([501.4, 400.0, 500.8], 500.0)
+
+    assert "to stop 1 is 501.4 mi, 1.4 mi more" in warning
+    assert "to finish is 500.8 mi, 0.8 mi more" in warning
 
 
 def test_route_simplifier_preserves_shape_and_endpoints():

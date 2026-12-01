@@ -71,25 +71,33 @@ class Command(BaseCommand):
             final_candidates = candidates
             leg_record = {"start": start, "finish": finish, "distance_miles": round(base_route["distance_miles"], 1), "results": {}}
             for key, state in algorithms.items():
+                if state.get("failed"):
+                    continue
                 result = _solve_and_render(state["solve"], candidates, base_route["distance_miles"],
-                                           coords[start], coords[finish], state["fuel_at_start"])
+                                           coords[start], coords[finish], state["fuel_at_start"],
+                                           base_route["leg_miles"])
                 if not result["feasible"]:
                     entry.update(feasible=False, reason=result["infeasible_reason"])
                 range_start = state["fuel_at_start"]
-                if result["num_stops"]:
-                    range_end = settings.DEFAULT_RANGE_MILES - result["last_leg_miles"]
+                if result["feasible"]:
+                    range_end = (settings.DEFAULT_RANGE_MILES - result["last_leg_miles"]
+                                 if result["num_stops"] else range_start - result["distance_miles"])
+                    range_end = max(0.0, range_end)
                 else:
-                    range_end = range_start - result["distance_miles"]
+                    range_end = None
                 leg_record["results"][key] = {
                     "feasible": result["feasible"], "stops": result["fuel_stops"]["features"],
                     "cost": result["total_fuel_cost"], "fuel_at_start": round(range_start, 2),
-                    "fuel_at_end": round(range_end, 2), "distance_miles": result["distance_miles"],
+                    "fuel_at_end": round(range_end, 2) if range_end is not None else None,
+                    "distance_miles": result["distance_miles"], "fuel_warning": result["fuel_warning"],
                     "route": {"type": "LineString", "coordinates": route_geometry.simplify_route(result["route_coordinates"] or base_route["coordinates"])},
                 }
                 state["cost"] += result["total_fuel_cost"]
-                state["fuel_at_start"] = range_end
+                state["fuel_at_start"] = range_end if range_end is not None else 0.0
+                if not result["feasible"]:
+                    state["failed"] = True
             entry["legs"].append(leg_record)
-            if not entry["feasible"]:
+            if all(state.get("failed") for state in algorithms.values()):
                 break
 
         if entry["feasible"] and entry["legs"]:

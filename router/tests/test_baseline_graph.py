@@ -18,7 +18,8 @@ def test_short_trip_needs_no_stops():
     assert plan["num_stops"] == 0
 
 
-def test_first_stop_pays_missing_starting_fuel():
+def test_first_stop_pays_missing_starting_fuel(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Trigger threshold is unchanged; the 20mi stop is reachable on 100mi of
     # starting range, and the 400mi stop bridges the remaining trip.
     candidates = [
@@ -41,7 +42,14 @@ def test_reports_when_starting_fuel_cannot_reach_a_station():
     )
 
 
-def test_ignores_reachable_station_before_the_25pct_trigger():
+def test_reserve_reduces_reachable_hops_without_changing_trigger(settings):
+    settings.FUEL_RESERVE_MILES = 10
+    assert baseline_graph.solve([_candidate(495, 3.0)], 950, 500)["feasible"] is False
+    assert baseline_graph.solve([_candidate(490, 3.0)], 950, 500)["feasible"] is True
+
+
+def test_ignores_reachable_station_before_the_25pct_trigger(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Full 500mi tank -> trigger at 500 - 125 = 375mi. A station at 100mi is
     # reachable but the driver isn't looking for gas yet; one at 400mi is past
     # the trigger and should be taken instead.
@@ -54,7 +62,8 @@ def test_ignores_reachable_station_before_the_25pct_trigger():
     assert [s["name"] for s in plan["stops"]] == ["past-trigger"]
 
 
-def test_picks_nearest_hop_regardless_of_price():
+def test_picks_nearest_hop_regardless_of_price(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Both candidates are past the trigger (375mi). "near" has a much higher
     # price but a smaller detour-inclusive hop (400mi vs 408mi) -- the
     # baseline must pick it anyway, proving the decision is purely distance,

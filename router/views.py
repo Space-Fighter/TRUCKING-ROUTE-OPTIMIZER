@@ -90,6 +90,7 @@ def _run_pipeline(data, solve):
         return Response({"detail": str(exc)}, status=502)
 
     distance_miles = route["distance_miles"]
+    fuel_warning = stop_metrics.fuel_warning_for_legs(route["leg_miles"], data["starting_range_miles"])
     estimated_total_fuel_cost = None
     starting_range_miles = data["starting_range_miles"]
     osrm_call_count = 1
@@ -111,6 +112,9 @@ def _run_pipeline(data, solve):
         except UpstreamServiceError as exc:
             return Response({"detail": str(exc)}, status=502)
         final_route_coordinates = final_route["coordinates"]
+        fuel_warning = stop_metrics.fuel_warning_for_legs(
+            final_route["leg_miles"], starting_range_miles
+        )
         estimated_total_fuel_cost = plan["total_fuel_cost"]
         repriced = stop_metrics.reprice_with_real_legs(
             plan["stops"], final_route["leg_miles"], starting_range_miles
@@ -135,6 +139,7 @@ def _run_pipeline(data, solve):
         "estimated_total_fuel_cost": round(estimated_total_fuel_cost, 2),
         "feasible": plan["feasible"],
         "infeasible_reason": plan["infeasible_reason"],
+        "fuel_warning": fuel_warning,
         "num_stops": plan["num_stops"],
         "avg_price_per_gallon": round(plan["avg_price_per_gallon"], 4),
         "total_detour_miles": round(plan["total_detour_miles"], 2),

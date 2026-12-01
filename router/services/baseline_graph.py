@@ -67,7 +67,7 @@ def _nearest_past_trigger(current_distance_miles, current_max_range, candidates)
         if c["distance_into_trip_miles"] <= current_distance_miles:
             continue  # already behind us
         hop = _hop_miles(current_distance_miles, c)
-        if hop > current_max_range:
+        if hop > current_max_range - settings.FUEL_RESERVE_MILES:
             continue  # not reachable on the current tank at all
         if hop < trigger_hop:
             continue  # reachable, but the driver isn't looking yet
@@ -81,7 +81,7 @@ def solve(candidates, total_distance_miles, starting_range_miles):
     feasible, stops, total_fuel_cost, infeasible_reason, num_stops,
     avg_price_per_gallon, total_detour_miles.
     """
-    if total_distance_miles <= starting_range_miles:
+    if total_distance_miles <= starting_range_miles - settings.FUEL_RESERVE_MILES:
         return {"feasible": True, "stops": [], "total_fuel_cost": 0.0, "infeasible_reason": None,
                 **stop_metrics.EMPTY}
 
@@ -93,15 +93,17 @@ def solve(candidates, total_distance_miles, starting_range_miles):
 
     while True:
         remaining_to_finish = total_distance_miles - current_distance
-        if remaining_to_finish <= current_max_range:
+        if remaining_to_finish <= current_max_range - settings.FUEL_RESERVE_MILES:
             break  # can coast to the finish on what's left in the tank -- done
 
         station, hop = _nearest_past_trigger(current_distance, current_max_range, sorted_candidates)
         if station is None:
             if not stops and not any(
-                _hop_miles(0.0, c) <= starting_range_miles for c in sorted_candidates
+                _hop_miles(0.0, c) <= starting_range_miles - settings.FUEL_RESERVE_MILES for c in sorted_candidates
             ):
-                reason = stop_metrics.starting_fuel_infeasible_reason(candidates, starting_range_miles)
+                reason = stop_metrics.starting_fuel_infeasible_reason(
+                    candidates, starting_range_miles, settings.FUEL_RESERVE_MILES
+                )
             else:
                 next_ahead = min(
                     (c["distance_into_trip_miles"] for c in sorted_candidates

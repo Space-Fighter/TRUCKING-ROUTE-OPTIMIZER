@@ -20,7 +20,8 @@ def test_short_trip_needs_no_stops():
     assert plan["total_detour_miles"] == 0.0
 
 
-def test_part_full_start_pays_missing_fuel_at_first_stop():
+def test_part_full_start_pays_missing_fuel_at_first_stop(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Starting with only 100mi means the first stop must be reachable; the
     # solver can then choose the intermediate station to reach the finish.
     candidates = [
@@ -44,7 +45,17 @@ def test_reports_when_starting_fuel_cannot_reach_a_station():
     )
 
 
-def test_picks_cheaper_station_over_nearer_pricier_one():
+def test_reserve_reduces_reachable_hops(settings):
+    candidates = [_candidate(495, 3.0)]
+    settings.FUEL_RESERVE_MILES = 10
+    assert fuel_graph.solve(candidates, 950, 500)["feasible"] is False
+
+    candidates = [_candidate(490, 3.0)]
+    assert fuel_graph.solve(candidates, 950, 500)["feasible"] is True
+
+
+def test_picks_cheaper_station_over_nearer_pricier_one(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # 950mi trip, range 500. Two reachable stations around the 500mi cliff:
     # a nearby expensive one (480mi) and a cheaper one a bit further but still
     # reachable (495mi) with enough range left to finish (950-495=455<=500).
@@ -64,7 +75,8 @@ def test_picks_cheaper_station_over_nearer_pricier_one():
     assert plan["total_detour_miles"] == 0.0
 
 
-def test_single_stop_priced_on_full_leg_from_start_not_next_hop():
+def test_single_stop_priced_on_full_leg_from_start_not_next_hop(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Regression test: the gallons bought at a stop must reflect the distance
     # driven to REACH it (here, 400mi from start), not the distance to
     # whatever station comes after it. A stop 50mi further down the road must

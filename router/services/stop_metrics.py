@@ -19,7 +19,7 @@ def reprice_with_real_legs(stops: list[dict], leg_miles: list[float], starting_r
     return {"total_fuel_cost": sum(s["cost"] for s in stops), **compute(stops)}
 
 
-def starting_fuel_infeasible_reason(candidates, starting_range_miles: float) -> str:
+def starting_fuel_infeasible_reason(candidates, starting_range_miles: float, reserve_miles: float = 0.0) -> str:
     """Explain when the initial tank cannot reach any available corridor station."""
     if not candidates:
         return (
@@ -30,10 +30,21 @@ def starting_fuel_infeasible_reason(candidates, starting_range_miles: float) -> 
         c["distance_into_trip_miles"] + c["distance_from_route_miles"]
         for c in candidates
     )
-    return (
-        f"starting fuel ({starting_range_miles:g} mi) can't reach any station; "
-        f"nearest is {nearest:.1f} mi away incl. detour"
-    )
+    reserve_note = f" while keeping a {reserve_miles:g} mi reserve" if reserve_miles > 0 and nearest <= starting_range_miles else ""
+    return (f"starting fuel ({starting_range_miles:g} mi) can't reach any station{reserve_note}; "
+            f"nearest is {nearest:.1f} mi away incl. detour")
+
+
+def fuel_warning_for_legs(leg_miles: list[float], starting_range_miles: float) -> str | None:
+    """Warn when OSRM's actual legs exceed the fuel range used for the hop."""
+    warnings = []
+    for i, miles in enumerate(leg_miles):
+        limit = starting_range_miles if i == 0 else settings.DEFAULT_RANGE_MILES
+        if miles > limit:
+            over = miles - limit
+            destination = f"stop {i + 1}" if i < len(leg_miles) - 1 else "finish"
+            warnings.append(f"real route to {destination} is {miles:.1f} mi, {over:.1f} mi more than available fuel")
+    return "; ".join(warnings) or None
 
 
 def compute(stops: list[dict]) -> dict:

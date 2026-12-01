@@ -108,7 +108,8 @@ def _select_routes():
     return selected
 
 
-def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coord, starting_range_miles=None):
+def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coord,
+                      starting_range_miles=None, base_leg_miles=None):
     """Mirrors views._run_pipeline's solve + (maybe) second waypointed-route
     step, for one algorithm, returning the same response shape the live API
     uses (minus elapsed_ms/osrm_call_count, which aren't meaningful for a
@@ -123,10 +124,12 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
 
     route_coordinates = None
     last_leg_miles = distance_miles
+    real_leg_miles = base_leg_miles or [distance_miles]
     if plan["feasible"] and plan["stops"]:
         waypoints = [start_coord] + [(s["lat"], s["lon"]) for s in plan["stops"]] + [finish_coord]
         final_route = routing.get_route_with_waypoints(waypoints)
         route_coordinates = final_route["coordinates"]
+        real_leg_miles = final_route["leg_miles"]
         last_leg_miles = final_route["leg_miles"][-1]
         plan.update(stop_metrics.reprice_with_real_legs(
             plan["stops"], final_route["leg_miles"], starting_range_miles
@@ -144,6 +147,7 @@ def _solve_and_render(solve, candidates, distance_miles, start_coord, finish_coo
         "estimated_total_fuel_cost": round(estimated_total_fuel_cost, 2),
         "distance_miles": round(distance_miles, 1),
         "last_leg_miles": last_leg_miles,
+        "fuel_warning": stop_metrics.fuel_warning_for_legs(real_leg_miles, starting_range_miles),
         "feasible": plan["feasible"],
         "infeasible_reason": plan["infeasible_reason"],
         "num_stops": plan["num_stops"],
@@ -183,8 +187,10 @@ class Command(BaseCommand):
             distance_miles = route["distance_miles"]
             candidates = corridor.filter_candidates(route["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES)
 
-            optimal = _solve_and_render(fuel_graph.solve, candidates, distance_miles, start_coord, finish_coord)
-            baseline = _solve_and_render(baseline_graph.solve, candidates, distance_miles, start_coord, finish_coord)
+            optimal = _solve_and_render(fuel_graph.solve, candidates, distance_miles, start_coord, finish_coord,
+                                        base_leg_miles=route["leg_miles"])
+            baseline = _solve_and_render(baseline_graph.solve, candidates, distance_miles, start_coord, finish_coord,
+                                         base_leg_miles=route["leg_miles"])
             if optimal["route_coordinates"] is None:
                 optimal["route_coordinates"] = route["coordinates"]
             if baseline["route_coordinates"] is None:
