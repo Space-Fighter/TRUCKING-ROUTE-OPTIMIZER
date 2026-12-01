@@ -27,12 +27,7 @@ function distanceOf(route) {
   return route.distance_miles ?? route.distance ?? 0
 }
 
-function costOf(side) {
-  if (!side || side.feasible === false) return null
-  return side.total_fuel_cost ?? 0
-}
-
-const ROUND_TRIP_REPEATS = [1, 2, 4, 6]
+const ROUND_TRIP_REPEATS = [1, 2, 3, 4]
 
 function infeasibleLabel(optimal, baseline) {
   const optimalFailed = optimal?.feasible === false
@@ -43,12 +38,17 @@ function infeasibleLabel(optimal, baseline) {
   return null
 }
 
-function modeResult(optimal, baseline, storedPct = null) {
+function modeResult(optimal, baseline, storedPct = null, { fair = false, chained = false } = {}) {
   const infeasible = infeasibleLabel(optimal, baseline)
   if (infeasible) return { kind: 'infeasible', text: infeasible }
+  const tripFuel = (side) => chained
+    ? Number(side?.trip_fuel_cost ?? (Number(side?.total_fuel_cost ?? 0) - Number(side?.return_full_cost ?? 0)))
+    : Number(side?.total_fuel_cost ?? 0)
+  if (tripFuel(optimal) === 0 && tripFuel(baseline) === 0) return { kind: 'no-stop' }
   if (storedPct != null) return { kind: 'pct', value: Number(storedPct) }
-  const baselineCost = Number(baseline?.total_fuel_cost ?? 0)
-  const optimalCost = Number(optimal?.total_fuel_cost ?? 0)
+  const costKey = fair ? 'total_cost_with_top_up' : 'total_fuel_cost'
+  const baselineCost = Number(baseline?.[costKey] ?? 0)
+  const optimalCost = Number(optimal?.[costKey] ?? 0)
   if (baselineCost > 0) return { kind: 'pct', value: ((baselineCost - optimalCost) / baselineCost) * 100 }
   return { kind: 'no-stop' }
 }
@@ -65,7 +65,7 @@ function ModeChip({ label, result }) {
 
 function ModeChips({ modes }) {
   return (
-    <div className="flex max-w-[62%] flex-wrap items-center justify-end gap-1">
+    <div className="flex w-full flex-wrap items-center justify-start gap-1">
       {modes.some(({ result }) => result.kind === 'pct') && <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">Saved</span>}
       {modes.map(({ label, result }) => <ModeChip key={label} label={label} result={result} />)}
     </div>
@@ -91,20 +91,31 @@ function FilterPills({ label, items, value, onChange, format = (item) => String(
   )
 }
 
+function costLine(label, side, chained = false) {
+  if (!side || side.feasible === false) return `${label}: infeasible`
+  const tripFuel = chained
+    ? Number(side.trip_fuel_cost ?? (Number(side.total_fuel_cost ?? 0) - Number(side.return_full_cost ?? 0)))
+    : Number(side.total_fuel_cost ?? 0)
+  const topUp = Number(chained ? side.return_full_cost ?? 0 : side.finish_top_up_cost ?? 0)
+  const total = chained ? side.total_fuel_cost : side.total_cost_with_top_up
+  return `${label}: trip fuel $${tripFuel.toFixed(2)} + top-up $${topUp.toFixed(2)} = $${Number(total ?? 0).toFixed(2)}`
+}
+
 function OneWayRow({ route, roundTrips, index, onClick }) {
-  const optimal = costOf(route.optimal)
-  const baseline = costOf(route.baseline)
-  const modes =[{ label: 'One-way', result: modeResult(route.optimal, route.baseline) }]
+  const modes = [{ label: 'One-way', result: modeResult(route.optimal, route.baseline, null, { fair: true }) }]
   for (const repeats of ROUND_TRIP_REPEATS) {
     const trip = roundTrips.find((candidate) => Number(candidate.repeats) === repeats)
-    if (trip) modes.push({ label: `×${repeats}`, result: modeResult(trip.optimal, trip.baseline, trip.pct_saved) })
+    if (trip) modes.push({ label: `×${repeats}`, result: modeResult(trip.optimal, trip.baseline, trip.pct_saved, { chained: true }) })
   }
 
   return (
-    <motion.button key={`${route.start}-${route.finish}-${route.starting_range_miles}-${index}`} type="button" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.015, duration: 0.2 }} onClick={onClick} className="flex items-center gap-3 rounded-xl bg-surface p-3 text-left ring-1 ring-border transition hover:ring-accent/40">
+    <motion.button key={`${route.start}-${route.finish}-${route.starting_range_miles}-${index}`} type="button" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.015, duration: 0.2 }} onClick={onClick} className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-3 text-left ring-1 ring-border transition hover:ring-accent/40">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-ink">{route.start} → {route.finish}</p>
-        <p className="mt-0.5 text-xs text-muted">{distanceOf(route).toLocaleString()} mi · optimal {optimal == null ? 'infeasible' : `$${optimal.toFixed(2)}`} · baseline {baseline == null ? 'infeasible' : `$${baseline.toFixed(2)}`}</p>
+        <p className="mt-0.5 text-xs text-muted">{distanceOf(route).toLocaleString()} mi</p>
+        <p className="mt-1 text-[11px] font-medium text-ink">{costLine('Optimal', route.optimal)}</p>
+        <p className="text-[11px] font-medium text-ink">{costLine('Baseline', route.baseline)}</p>
+        <p className="mt-1 text-[10px] font-semibold text-muted">Saved (incl. top-up)</p>
       </div>
       <ModeChips modes={modes} />
       <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
@@ -113,16 +124,17 @@ function OneWayRow({ route, roundTrips, index, onClick }) {
 }
 
 function ChainedRow({ trip, label, onClick, index }) {
-  const optimalCost = costOf(trip.optimal)
-  const baselineCost = costOf(trip.baseline)
 
   return (
-    <motion.button type="button" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.015, duration: 0.2 }} onClick={onClick} className="flex items-center gap-3 rounded-xl bg-surface p-3 text-left ring-1 ring-border transition hover:ring-accent/40">
+    <motion.button type="button" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.015, duration: 0.2 }} onClick={onClick} className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-3 text-left ring-1 ring-border transition hover:ring-accent/40">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-ink">{label}</p>
-        <p className="mt-0.5 text-xs text-muted">{Number(trip.total_distance_miles ?? 0).toLocaleString()} mi · optimal {optimalCost == null ? 'infeasible' : `$${optimalCost.toFixed(2)}`} · baseline {baselineCost == null ? 'infeasible' : `$${baselineCost.toFixed(2)}`}</p>
+        <p className="mt-0.5 text-xs text-muted">{Number(trip.total_distance_miles ?? 0).toLocaleString()} mi</p>
+        <p className="mt-1 text-[11px] font-medium text-ink">{costLine('Optimal', trip.optimal, true)}</p>
+        <p className="text-[11px] font-medium text-ink">{costLine('Baseline', trip.baseline, true)}</p>
+        <p className="mt-1 text-[10px] font-semibold text-muted">Saved (incl. top-up)</p>
       </div>
-      <ModeChips modes={[{ label: 'Multi-city', result: modeResult(trip.optimal, trip.baseline, trip.pct_saved) }]} />
+      <ModeChips modes={[{ label: 'Multi-city', result: modeResult(trip.optimal, trip.baseline, trip.pct_saved, { chained: true }) }]} />
       <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
     </motion.button>
   )
@@ -159,6 +171,7 @@ export default function TestsPanel({ onView, onViewTrip }) {
     <div className="mx-auto max-w-4xl">
       <div className="mb-5 flex items-center gap-2"><FlaskConical className="h-5 w-5 text-accent" /><h1 className="text-lg font-semibold text-ink">Benchmark trips</h1></div>
       <p className="mb-5 text-sm text-muted">Browse saved single-destination and multi-city trips. Open a single-destination trip to see it one-way or as stored round trips.</p>
+      <p className="mb-4 text-[11px] text-muted">% saved includes the top-up at the destination, so both trucks end full (fair). Without the top-up, one-way savings are unfair: fuel left in the tank would count as free.</p>
 
       <div className="mb-5 flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-border">
         <FilterPills label="Trip type" items={TRIP_TYPES.map((item) => item.id)} value={tripType} onChange={setTripType} format={(id) => TRIP_TYPES.find((item) => item.id === id)?.label ?? id} />

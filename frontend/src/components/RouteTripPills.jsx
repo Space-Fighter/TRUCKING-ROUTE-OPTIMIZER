@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react'
 
-const REPEATS = [1, 2, 4, 6]
+const REPEATS = [1, 2, 3, 4]
 
 export default function RouteTripPills({ selected = null, onSelect, available = REPEATS, loadingRepeats = [], disabledNote, framed = true }) {
   const availableSet = new Set(available)
@@ -32,7 +32,7 @@ export default function RouteTripPills({ selected = null, onSelect, available = 
       <p className="mt-2 text-[10.5px] leading-snug text-muted">
         {noneAvailable && disabledNote
           ? disabledNote
-          : 'One-way counts leftover fuel as free; round trips carry it into the next leg and refill at the end.'}
+          : 'One-way without a top-up at the destination is unfair: fuel left in the tank counts as free. With the top-up, both trucks end full and the comparison is fair. Round trips carry leftover fuel into the next leg and top up at the end.'}
       </p>
     </div>
   )

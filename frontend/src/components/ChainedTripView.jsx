@@ -36,13 +36,16 @@ function miles(value) {
 }
 
 function SideTotals({ label, side, tone }) {
+  const tripFuel = side?.trip_fuel_cost ?? (side?.total_fuel_cost != null && side?.return_full_cost != null
+    ? Number(side.total_fuel_cost) - Number(side.return_full_cost) : side?.total_fuel_cost)
   return (
     <div className="min-w-0 flex-1 rounded-xl bg-surface p-3 ring-1 ring-border">
       <p className={`mb-2 text-[11px] font-semibold uppercase tracking-wide ${tone}`}>{label}</p>
       {side?.feasible === false && <p className="mb-1.5 text-[11px] text-amber-500">Infeasible: {side.infeasible_reason || 'No feasible route.'}</p>}
       <div className="space-y-1 text-xs">
-        <Metric label="Total fuel cost" value={money(side?.total_fuel_cost)} />
-        <Metric label="incl. refill to full" value={money(side?.return_full_cost)} />
+        <Metric label="Trip fuel" value={money(tripFuel)} />
+        <Metric label="Top-up at destination" value={money(side?.return_full_cost)} />
+        <Metric label="Total incl. top-up" value={money(side?.total_fuel_cost)} />
         <Metric label="Stops" value={side?.num_stops ?? '—'} />
         <Metric label="Avg. price / gal" value={side?.avg_price_per_gallon == null ? '—' : `$${Number(side.avg_price_per_gallon).toFixed(2)}`} />
         <Metric label="Detour" value={miles(side?.total_detour_miles)} />
@@ -73,7 +76,7 @@ function LegTable({ label, side, tone }) {
               <td className="py-1.5 pr-2">{money(leg.fuel_cost)}</td>
               <td className="py-1.5">{leg.num_stops ?? 0}</td>
             </tr>)}
-            <tr className="border-t border-border font-semibold text-ink"><td colSpan={4} className="pt-2">Refill to full</td><td className="pt-2">{money(side?.return_full_cost)}</td></tr>
+            <tr className="border-t border-border font-semibold text-ink"><td colSpan={4} className="pt-2">Top-up at destination</td><td className="pt-2">{money(side?.return_full_cost)}</td></tr>
           </tbody>
         </table>
       </div>
@@ -127,12 +130,17 @@ export default function ChainedTripView({
   const distance = selectedTrip?.total_distance_miles
   const optimalMap = buildMapResult(optimalSide, optimal?.routes ?? routeMap, cities, distance)
   const baselineMap = buildMapResult(baselineSide, baseline?.routes ?? routeMap, cities, distance)
-  // total_fuel_cost from the API already includes return_full_cost.
+  const optimalTripFuel = optimalSide?.trip_fuel_cost ?? (optimalSide?.total_fuel_cost != null && optimalSide?.return_full_cost != null
+    ? Number(optimalSide.total_fuel_cost) - Number(optimalSide.return_full_cost) : null)
+  const baselineTripFuel = baselineSide?.trip_fuel_cost ?? (baselineSide?.total_fuel_cost != null && baselineSide?.return_full_cost != null
+    ? Number(baselineSide.total_fuel_cost) - Number(baselineSide.return_full_cost) : null)
   const optimalTotalCost = optimalSide?.total_fuel_cost == null ? null : Number(optimalSide.total_fuel_cost)
   const baselineTotalCost = baselineSide?.total_fuel_cost == null ? null : Number(baselineSide.total_fuel_cost)
-  const pctSaved = selectedTrip?.pct_saved ?? (optimalTotalCost != null && baselineTotalCost > 0
-    ? ((baselineTotalCost - optimalTotalCost) / baselineTotalCost) * 100
-    : null)
+  const withoutTopUp = optimalTripFuel != null && baselineTripFuel > 0
+    ? ((baselineTripFuel - optimalTripFuel) / baselineTripFuel) * 100 : null
+  const withTopUp = selectedTrip?.pct_saved ?? (optimalTotalCost != null && baselineTotalCost > 0
+    ? ((baselineTotalCost - optimalTotalCost) / baselineTotalCost) * 100 : null)
+  const noFuelStop = optimalTripFuel === 0 && baselineTripFuel === 0
   const totalLegs = legCount ?? Math.max(optimalSide?.legs?.length ?? 0, baselineSide?.legs?.length ?? 0, cities.length - 1)
 
   function selectVariant(variant) {
@@ -163,7 +171,9 @@ export default function ChainedTripView({
         {baselineError && <div className="rounded-xl bg-red-500/10 px-3 py-2.5 text-xs text-red-500">Baseline: {baselineError}</div>}
 
         {isLive && !baseline && baselineLoading && <div className="flex items-center gap-2 rounded-xl bg-surface p-3 text-xs text-muted ring-1 ring-border">Planning baseline trip…</div>}
-        {pctSaved != null && <p className="px-1 text-xs font-medium text-ink">Optimal is <span className={pctSaved >= 0 ? 'text-emerald-500' : 'text-amber-500'}>{Math.abs(pctSaved).toFixed(1)}% {pctSaved >= 0 ? 'cheaper' : 'more expensive'}</span> than the baseline.</p>}
+        {optimalSide && baselineSide && optimalSide.feasible !== false && baselineSide.feasible !== false && (noFuelStop
+          ? <p className="px-1 text-xs font-medium text-ink">No fuel stop needed</p>
+          : <div className="px-1 text-xs font-medium text-ink"><p>Without top-up (unfair): optimal {withoutTopUp?.toFixed(1)}% cheaper</p><p className="mt-1">Incl. top-up at destination (fair): optimal {withTopUp?.toFixed(1)}% cheaper</p></div>)}
 
         {(optimalSide || baselineSide) && <div className="flex gap-2"><SideTotals label="Optimal" side={optimalSide} tone="text-accent" /><SideTotals label="Baseline" side={baselineSide} tone="text-baseline" /></div>}
         {(isLive || idle) && !optimalSide && !waiting && !error && <div className="rounded-xl bg-surface p-4 text-center text-xs text-muted ring-1 ring-border"><MapPinned className="mx-auto mb-2 h-5 w-5" />Plan a trip to see its legs here.</div>}
