@@ -12,7 +12,7 @@ curl -X POST https://trucking-route-optimizer-api.onrender.com/api/route/ \
   -d '{"start": "Chicago, IL", "finish": "Dallas, TX"}'
 ```
 
-The response holds the route, 3 fuel stops, `total_fuel_cost: 142.93`, and `osrm_call_count: 2`. A request takes about 4 s. If the server has been idle, the first call can take up to a minute while Render wakes it up. Live frontend: https://trucking-route-optimizer.onrender.com
+The response holds the route, 3 fuel stops, `total_fuel_cost: 142.93`, and `osrm_call_count: 2`. A request takes about 2–3 s (2.35 s average over 44 routes, see §3). If the server has been idle, the first call can take up to a minute while Render wakes it up. Live frontend: https://trucking-route-optimizer.onrender.com
 
 1. [Index](#1-index)
 2. [Metrics we chose, explained](#2-metrics-we-chose-explained)
@@ -88,6 +88,29 @@ Other metrics (routes that need stops, full tank):
 | Real road legs longer than the tank | 0 | 0 |
 
 The optimal plan stops slightly more often and drives a few extra miles, but buys fuel 33¢/gal cheaper. On 25 of 27 routes, it pays a lower average price.
+
+### Speed: how long the API takes
+
+We called the **live Render API** (`POST /api/route/`) once for each of the 44 benchmark routes, one after another, on 1 Dec 2026. "Server time" is the `elapsed_ms` field the API returns: the time from receiving the request to sending the answer, including every external call.
+
+Distance bands use real road miles from OSRM:
+
+| Band | Road distance | Routes | Avg server time | Median | OSRM calls | Our own computation |
+|---|---|---|---|---|---|---|
+| Short | under 300 mi | 6 | **1.42 s** | 1.44 s | 1 (fits in one tank, no stop) | none, skipped |
+| Medium | 300–700 mi | 13 | **1.73 s** | 1.76 s | 1–2 | 5 ms |
+| Long | 700–1,200 mi | 14 | **2.90 s** | 2.41 s | 2 | 15 ms |
+| Very long | 1,200 mi and over | 11 | **2.87 s** | 2.66 s | 2 | 12 ms |
+| **All** | 66–2,295 mi | **44** | **2.35 s** | 2.30 s | 1–2 | **10 ms** |
+
+![API time](docs/readme/api-time.svg)
+
+- **Almost all the time is spent waiting on the free public services:** 2 Nominatim geocodes plus 1–2 OSRM route calls. Our own work (finding stations near the route and running the optimizer) takes about **10 ms on average**. We measured it locally on the same 44 routes.
+- **The long-band average includes one slow outlier (8.7 s),** most likely a slow response from a public map service. The median, 2.41 s, is more typical.
+- **Short trips are fastest:** they fit in one tank, so the API makes 1 OSRM call and skips the station search entirely.
+- **3 of the 44 first attempts returned HTTP 502,** because a public map service timed out. Retried a few seconds later, all 3 succeeded; the table uses the successful calls.
+- **Client-side time** (measured from our machine, including the network to Render) averaged **3.0 s**.
+- **If Render's server has been idle,** the first request can take up to a minute while it wakes up. These measurements were taken after a warm-up call.
 
 ---
 
