@@ -10,8 +10,9 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from router.exceptions import UpstreamServiceError
-from router.management.commands.build_benchmark_routes import HUB_CITIES, _solve_and_render
-from router.services import baseline_graph, corridor, fuel_graph, geocoding, route_geometry, routing, station_store
+from router.management.commands.build_benchmark_routes import HUB_CITIES
+from router.services import baseline_graph, fuel_graph, geocoding, route_geometry, station_store
+from router.services.trip_chaining import run_chained_trip
 
 REPEATS = (1, 2, 4, 6)
 
@@ -119,104 +120,24 @@ class Command(BaseCommand):
         ))
 
     def _build_trip(self, kind, repeats, chain, starting_range, trip_id, coords, stations, route_store):
-        sides = {
-            "optimal": _empty_side(fuel_graph.solve, starting_range),
-            "baseline": _empty_side(baseline_graph.solve, starting_range),
-        }
-        total_distance = 0.0
-        final_candidates = []
-        for start, finish in zip(chain, chain[1:]):
-            try:
-                base = routing.get_route(coords[start], coords[finish])
-            except UpstreamServiceError as exc:
-                for side in sides.values():
-                    if side["feasible"]:
-                        side["feasible"] = False
-                        side["infeasible_reason"] = f"route {start}->{finish} failed: {exc}"
-                break
-            total_distance += base["distance_miles"]
-            candidates = corridor.filter_candidates(base["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES)
-            final_candidates = candidates
-            for name, side in sides.items():
-                if not side["feasible"]:
-                    continue
-                start_range = side["range"]
-                try:
-                    result = _solve_and_render(
-                        side["solve"], candidates, base["distance_miles"], coords[start], coords[finish],
-                        start_range, base["leg_miles"],
-                    )
-                except UpstreamServiceError as exc:
-                    side["feasible"] = False
-                    side["infeasible_reason"] = f"route through stops for {start}->{finish} failed: {exc}"
-                    continue
-                if not result["feasible"]:
-                    side["feasible"] = False
-                    side["infeasible_reason"] = result["infeasible_reason"]
-                    end_range = None
-                else:
-                    end_range = (
-                        settings.DEFAULT_RANGE_MILES - result["last_leg_miles"]
-                        if result["num_stops"] else start_range - result["distance_miles"]
-                    )
-                    end_range = max(0.0, end_range)
-
-                features = result["fuel_stops"]["features"]
-                station_points = [[f["geometry"]["coordinates"][1], f["geometry"]["coordinates"][0]] for f in features]
-                waypoints = [list(coords[start]), *station_points, list(coords[finish])]
-                route_key = _route_id(waypoints)
-                route_store.setdefault(
-                    route_key,
-                    route_geometry.simplify_route(result["route_coordinates"] or base["coordinates"]),
-                )
-                side["legs"].append({
-                    "from": start, "to": finish,
-                    "distance_miles": round(result["distance_miles"], 2),
-                    "start_range_miles": round(start_range, 2),
-                    "end_range_miles": round(end_range, 2) if end_range is not None else None,
-                    "fuel_cost": round(result["total_fuel_cost"], 2),
-                    "num_stops": result["num_stops"], "fuel_warning": result["fuel_warning"],
-                    "route_id": route_key, "fuel_stops": result["fuel_stops"],
-                })
-                side["total_fuel_cost"] += result["total_fuel_cost"]
-                side["num_stops"] += result["num_stops"]
-                side["total_detour_miles"] += result["total_detour_miles"]
-                for feature in features:
-                    p = feature["properties"]
-                    side["stop_gallons"] += p["gallons_purchased"]
-                    side["stop_cost"] += p["cost"]
-                if end_range is not None:
-                    side["range"] = end_range
-
-        for side in sides.values():
-            if side["feasible"]:
-                close = [s for s in final_candidates if corridor.haversine_miles(
-                    s["lat"], s["lon"], *coords[chain[-1]]
-                ) <= 40]
-                prices = [s["price_per_gallon"] for s in (close or final_candidates)]
-                avg = sum(prices) / len(prices) if prices else 0.0
-                side["return_full_cost"] = (
-                    max(0.0, settings.DEFAULT_RANGE_MILES - side["range"])
-                    / settings.MILES_PER_GALLON * avg
-                )
-                side["total_fuel_cost"] += side["return_full_cost"]
-            gallons = side.pop("stop_gallons")
-            stop_cost = side.pop("stop_cost")
-            side["avg_price_per_gallon"] = round(stop_cost / gallons, 2) if gallons else 0.0
-            side["total_detour_miles"] = round(side["total_detour_miles"], 2)
-            side["return_full_cost"] = round(side["return_full_cost"], 2)
-            side["total_fuel_cost"] = round(side["total_fuel_cost"], 2)
-            side.pop("solve")
-            side.pop("range")
-
-        optimal, baseline = sides["optimal"], sides["baseline"]
+        optimal, distance = run_chained_trip(
+            chain, coords, starting_range, fuel_graph.solve, stations=stations
+        )
+        baseline, _ = run_chained_trip(
+            chain, coords, starting_range, baseline_graph.solve, stations=stations
+        )
+        for side in (optimal, baseline):
+            for route_id, line in side.pop("_routes").items():
+                route_store.setdefault(route_id, route_geometry.simplify_route(line))
+            side.pop("_range_left")
+            side.pop("_osrm_call_count")
         pct = None
         if optimal["feasible"] and baseline["feasible"] and baseline["total_fuel_cost"] > 0:
             pct = (baseline["total_fuel_cost"] - optimal["total_fuel_cost"]) / baseline["total_fuel_cost"] * 100
         return {
             "id": trip_id, "kind": kind, "repeats": repeats,
             "starting_range_miles": float(starting_range), "cities": chain,
-            "total_distance_miles": round(total_distance, 2),
+            "total_distance_miles": round(distance, 2),
             "pct_saved": round(pct, 2) if pct is not None else None,
             "optimal": optimal, "baseline": baseline,
         }

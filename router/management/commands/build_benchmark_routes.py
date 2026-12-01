@@ -204,6 +204,7 @@ class Command(BaseCommand):
                 "finish": finish_name,
                 "distance_miles": round(distance_miles, 1),
                 "band": _road_band(distance_miles),
+                "starting_range_miles": settings.DEFAULT_RANGE_MILES,
                 "optimal": optimal,
                 "baseline": baseline,
             })
@@ -214,10 +215,58 @@ class Command(BaseCommand):
                 f"({baseline['num_stops']} stops)"
             )
 
+        for band in ("short", "medium", "long", "very_long"):
+            selected = [entry for entry in entries if entry["band"] == band][:3]
+            for original in selected:
+                start_coord, finish_coord = geocoded[original["start"]], geocoded[original["finish"]]
+                route = routing.get_route(start_coord, finish_coord)
+                candidates = corridor.filter_candidates(
+                    route["coordinates"], stations, settings.CORRIDOR_WIDTH_MILES
+                )
+                for starting_range in (50.0, 150.0, 300.0):
+                    optimal = _solve_and_render(
+                        fuel_graph.solve, candidates, route["distance_miles"], start_coord, finish_coord,
+                        starting_range, route["leg_miles"],
+                    )
+                    baseline = _solve_and_render(
+                        baseline_graph.solve, candidates, route["distance_miles"], start_coord, finish_coord,
+                        starting_range, route["leg_miles"],
+                    )
+                    for result in (optimal, baseline):
+                        if result["route_coordinates"] is None:
+                            result["route_coordinates"] = route["coordinates"]
+                        result["route"] = {
+                            "type": "LineString",
+                            "coordinates": route_geometry.simplify_route(result.pop("route_coordinates")),
+                        }
+                    entries.append({
+                        **original, "starting_range_miles": starting_range,
+                        "optimal": optimal, "baseline": baseline,
+                    })
+
         out_path = settings.BASE_DIR / "data" / "benchmark_routes.json"
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(entries, f, indent=1)
         self.stdout.write(self.style.SUCCESS(f"wrote {len(entries)} routes to {out_path}"))
+        self._print_partial_summary(entries)
+
+    def _print_partial_summary(self, entries):
+        for band in ("short", "medium", "long", "very_long"):
+            for starting_range in (50, 150, 300):
+                group = [e for e in entries if e["band"] == band and e["starting_range_miles"] == starting_range]
+                values = [
+                    (e["baseline"]["total_fuel_cost"] - e["optimal"]["total_fuel_cost"])
+                    / e["baseline"]["total_fuel_cost"] * 100
+                    for e in group if e["optimal"]["feasible"] and e["baseline"]["feasible"]
+                    and e["baseline"]["total_fuel_cost"] > 0
+                ]
+                mean = sum(values) / len(values) if values else 0.0
+                inf_opt = sum(not e["optimal"]["feasible"] for e in group)
+                inf_base = sum(not e["baseline"]["feasible"] for e in group)
+                self.stdout.write(
+                    f"{band}@{starting_range}: n={len(values)}, mean_saved={mean:.2f}%, "
+                    f"infeasible_optimal={inf_opt}, infeasible_baseline={inf_base}"
+                )
 
 
 def _road_band(distance_miles):
