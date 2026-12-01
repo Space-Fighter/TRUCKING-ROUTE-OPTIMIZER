@@ -89,7 +89,7 @@ export default function ComparisonPanel({ optimal, baseline, baselineLoading, ba
           </span>{' '}
           than the baseline.
         </p>
-        <p className="mt-1 text-[11px] text-muted">One-way trip: the baseline usually ends with more fuel in the tank. See Performance for round-trip results.</p>
+        <p className="mt-1 text-[11px] text-muted">One-way savings can overstate the difference because leftover fuel remains in the tank. Select ×N above for a round-trip view.</p>
         </div>
       )}
 

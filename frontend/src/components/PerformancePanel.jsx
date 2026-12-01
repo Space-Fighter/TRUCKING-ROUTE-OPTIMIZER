@@ -41,7 +41,7 @@ function bandFor(distance) {
 function sideCost(side) {
   if (side?.feasible === false) return null
   if (side?.total_fuel_cost == null) return null
-  return Number(side.total_fuel_cost) + Number(side.return_full_cost ?? 0)
+  return Number(side.total_fuel_cost)
 }
 
 function pctSaved(record) {
@@ -122,17 +122,8 @@ export default function PerformancePanel() {
   const { routes, error: routesError } = useBenchmarkRoutes()
   const { data: roundTripData, error: roundTripsError } = useRoundTrips()
   const [type, setType] = useState('one_way')
-  const [range, setRange] = useState(500)
   const trips = useMemo(() => roundTripData?.trips ?? [], [roundTripData])
-
-  const availableRanges = useMemo(() => {
-    const values = type === 'one_way'
-      ? (routes ?? []).map((route) => route.starting_range_miles ?? 500)
-      : trips.filter((trip) => type === 'multi_city' ? trip.kind === 'multi_city' : trip.kind === 'round_trip' && Number(trip.repeats) === Number(type.slice('round_trip_x'.length))).map((trip) => trip.starting_range_miles ?? 500)
-    return [...new Set(values.map(Number))].sort((a, b) => b - a)
-  }, [type, routes, trips])
-
-  const selectedRange = availableRanges.includes(range) ? range : availableRanges[0] ?? range
+  const selectedRange = 500
 
   const records = useMemo(() => selectedRecords(type, selectedRange, routes, trips), [type, selectedRange, routes, trips])
   const selectedSummary = roundTripData?.summary?.[summaryKey(type, selectedRange)]
@@ -196,9 +187,7 @@ export default function PerformancePanel() {
       <FairComparison data={roundTripData} error={roundTripsError} />
 
       <div className="mb-4 flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-border">
-        <FilterPills label="Trip type" items={TRIP_TYPES.filter((item) => item.id !== 'multi_city' || trips.some((trip) => trip.kind === 'multi_city')).map((item) => item.id)} value={type} onChange={setType} format={(id) => TRIP_TYPES.find((item) => item.id === id)?.label ?? id} />
-        {!!availableRanges.length && <FilterPills label="Start fuel" items={availableRanges} value={selectedRange} onChange={setRange} format={(value) => value === 500 ? 'Full' : String(value)} />}
-      </div>
+        <FilterPills label="Trip type" items={TRIP_TYPES.filter((item) => item.id !== 'multi_city' || trips.some((trip) => trip.kind === 'multi_city')).map((item) => item.id)} value={type} onChange={setType} format={(id) => TRIP_TYPES.find((item) => item.id === id)?.label ?? id} />      </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricTile icon={<TrendingDown className="h-5 w-5" />} label="Avg. % cheaper" value={stats.avgPct == null ? '—' : `${Number(stats.avgPct).toFixed(1)}%`} />

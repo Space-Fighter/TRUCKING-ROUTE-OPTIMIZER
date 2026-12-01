@@ -41,8 +41,8 @@ function SideTotals({ label, side, tone }) {
       <p className={`mb-2 text-[11px] font-semibold uppercase tracking-wide ${tone}`}>{label}</p>
       {side?.feasible === false && <p className="mb-1.5 text-[11px] text-amber-500">Infeasible: {side.infeasible_reason || 'No feasible route.'}</p>}
       <div className="space-y-1 text-xs">
-        <Metric label="Fuel cost" value={money(side?.total_fuel_cost)} />
-        <Metric label="Refill to full" value={money(side?.return_full_cost)} />
+        <Metric label="Total fuel cost" value={money(side?.total_fuel_cost)} />
+        <Metric label="incl. refill to full" value={money(side?.return_full_cost)} />
         <Metric label="Stops" value={side?.num_stops ?? '—'} />
         <Metric label="Avg. price / gal" value={side?.avg_price_per_gallon == null ? '—' : `$${Number(side.avg_price_per_gallon).toFixed(2)}`} />
         <Metric label="Detour" value={miles(side?.total_detour_miles)} />
@@ -87,19 +87,12 @@ function Pill({ selected, onClick, children }) {
 
 function TripVariantControls({ variants, selectedTrip, onSelect }) {
   const roundTrips = [...new Set(variants.map((variant) => variant.repeats).filter((value) => value != null))].sort((a, b) => a - b)
-  const ranges = [...new Set(variants.map((variant) => Number(variant.starting_range_miles ?? 500)))].sort((a, b) => b - a)
-
-  function selectVariant({ repeats = selectedTrip.repeats, range = Number(selectedTrip.starting_range_miles ?? 500) }) {
-    const exact = variants.find((variant) => variant.repeats === repeats && Number(variant.starting_range_miles ?? 500) === range)
-    const sameRepeat = variants.find((variant) => variant.repeats === repeats)
-    const sameRange = variants.find((variant) => Number(variant.starting_range_miles ?? 500) === range)
-    onSelect(exact ?? sameRepeat ?? sameRange ?? variants[0])
-  }
+  if (roundTrips.length === 0) return null
 
   return (
-    <div className="space-y-2 rounded-xl bg-surface p-3 ring-1 ring-border">
-      {roundTrips.length > 0 && <div className="flex flex-wrap items-center gap-1.5"><span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Round trips</span>{roundTrips.map((count) => <Pill key={count} selected={selectedTrip.repeats === count} onClick={() => selectVariant({ repeats: count })}>×{count}</Pill>)}</div>}
-      <div className="flex flex-wrap items-center gap-1.5"><span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Start fuel</span>{ranges.map((range) => <Pill key={range} selected={Number(selectedTrip.starting_range_miles ?? 500) === range} onClick={() => selectVariant({ range })}>{range === 500 ? 'Full' : range}</Pill>)}</div>
+    <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-surface p-3 ring-1 ring-border">
+      <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Round trips</span>
+      {roundTrips.map((count) => <Pill key={count} selected={selectedTrip.repeats === count} onClick={() => onSelect(variants.find((variant) => variant.repeats === count) ?? variants[0])}>×{count}</Pill>)}
     </div>
   )
 }
@@ -123,6 +116,7 @@ export default function ChainedTripView({
   onBack,
   onRunLive,
   showVariantControls = false,
+  idle = false,
 }) {
   const [selectedId, setSelectedId] = useState(trip?.id)
   const selectedTrip = useMemo(() => variants.find((candidate) => candidate.id === selectedId) ?? trip, [variants, selectedId, trip])
@@ -133,8 +127,9 @@ export default function ChainedTripView({
   const distance = selectedTrip?.total_distance_miles
   const optimalMap = buildMapResult(optimalSide, optimal?.routes ?? routeMap, cities, distance)
   const baselineMap = buildMapResult(baselineSide, baseline?.routes ?? routeMap, cities, distance)
-  const optimalTotalCost = optimalSide?.total_fuel_cost == null ? null : Number(optimalSide.total_fuel_cost) + Number(optimalSide.return_full_cost ?? 0)
-  const baselineTotalCost = baselineSide?.total_fuel_cost == null ? null : Number(baselineSide.total_fuel_cost) + Number(baselineSide.return_full_cost ?? 0)
+  // total_fuel_cost from the API already includes return_full_cost.
+  const optimalTotalCost = optimalSide?.total_fuel_cost == null ? null : Number(optimalSide.total_fuel_cost)
+  const baselineTotalCost = baselineSide?.total_fuel_cost == null ? null : Number(baselineSide.total_fuel_cost)
   const pctSaved = selectedTrip?.pct_saved ?? (optimalTotalCost != null && baselineTotalCost > 0
     ? ((baselineTotalCost - optimalTotalCost) / baselineTotalCost) * 100
     : null)
@@ -160,7 +155,7 @@ export default function ChainedTripView({
 
         <div className="rounded-xl bg-surface p-3 ring-1 ring-border">
           <div className="mb-2 flex items-center gap-2"><Route className="h-4 w-4 text-accent" /><p className="text-xs font-semibold text-ink">{cities.join(' → ') || 'Chained trip'}</p></div>
-          <p className="text-[11px] text-muted">{miles(selectedTrip?.total_distance_miles)} · {totalLegs} {totalLegs === 1 ? 'leg' : 'legs'} · start range {selectedTrip?.starting_range_miles ?? 500} mi</p>
+          <p className="text-[11px] text-muted">{miles(selectedTrip?.total_distance_miles)} · {totalLegs} {totalLegs === 1 ? 'leg' : 'legs'}</p>
         </div>
 
         {waiting && <div className="rounded-xl bg-accent-light px-3 py-2.5 text-xs font-semibold text-accent">Planning trip… {totalLegs} {totalLegs === 1 ? 'leg' : 'legs'}</div>}
@@ -171,7 +166,7 @@ export default function ChainedTripView({
         {pctSaved != null && <p className="px-1 text-xs font-medium text-ink">Optimal is <span className={pctSaved >= 0 ? 'text-emerald-500' : 'text-amber-500'}>{Math.abs(pctSaved).toFixed(1)}% {pctSaved >= 0 ? 'cheaper' : 'more expensive'}</span> than the baseline.</p>}
 
         {(optimalSide || baselineSide) && <div className="flex gap-2"><SideTotals label="Optimal" side={optimalSide} tone="text-accent" /><SideTotals label="Baseline" side={baselineSide} tone="text-baseline" /></div>}
-        {isLive && !optimalSide && !waiting && !error && <div className="rounded-xl bg-surface p-4 text-center text-xs text-muted ring-1 ring-border"><MapPinned className="mx-auto mb-2 h-5 w-5" />Plan a trip to see its legs here.</div>}
+        {(isLive || idle) && !optimalSide && !waiting && !error && <div className="rounded-xl bg-surface p-4 text-center text-xs text-muted ring-1 ring-border"><MapPinned className="mx-auto mb-2 h-5 w-5" />Plan a trip to see its legs here.</div>}
 
         {optimalSide && <LegTable label="Optimal" side={optimalSide} tone="text-accent" />}
         {baselineSide && <LegTable label="Baseline" side={baselineSide} tone="text-baseline" />}
