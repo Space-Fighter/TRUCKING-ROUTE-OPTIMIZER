@@ -36,8 +36,8 @@
 
 ## Chained trips: round trips and multi-city (built)
 - `POST /api/trip/` and `POST /api/trip/baseline/` take `{cities: [A, B, A, ...], starting_range_miles?}` (2–13 cities). Each leg runs the same pipeline as `/api/route/`, fuel carries over between legs, the truck is refilled to full at the end (priced at nearby corridor stations), and identical legs are fetched from OSRM only once per request. `/api/route/` is unchanged and remains the main single-call endpoint.
-- `manage.py build_benchmark_round_trips` precomputes round trips ×1, ×2, ×4 and ×6 for every benchmark pair over 500 mi, plus 10 multi-city chains, into `data/benchmark_round_trips.json`.
-- **Results (full tank, mean % cheaper than the baseline):** one-way 34.4% (overstated), round trip ×1 6.8%, ×2 8.2%, ×4 9.0%, ×6 9.2%, multi-city 7.8%. The figure settles at about 9% as trips get longer, because the one-time final refill matters less. The optimal solver is feasible on every trip; the baseline driver gets stranded on a few.
+- `manage.py build_benchmark_round_trips` precomputes round trips ×1, ×2, ×4 and ×6 for every benchmark pair, including short ones (a 300 mi route needs no stop one-way, but its round trips do), plus 10 multi-city chains, into `data/benchmark_round_trips.json`.
+- **Results (full tank, mean % cheaper than the baseline):** one-way 34.4% (overstated), round trip ×1 5.5%, ×2 8.3%, ×4 9.3%, ×6 9.5%, multi-city 7.8%. The figure settles at about 9.5% as trips get longer, because the one-time final refill matters less. The optimal solver is feasible on every trip; the baseline driver gets stranded on a few.
 
 ## Frontend (built)
 - React 19 + Vite + Tailwind + react-leaflet app in `frontend/`, with three sections:

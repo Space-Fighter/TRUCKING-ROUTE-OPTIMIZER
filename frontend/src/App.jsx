@@ -13,7 +13,7 @@ import { planRoute, planRouteBaseline, planTrip, planTripBaseline } from './lib/
 
 const INITIAL = { start: 'Chicago, IL', finish: 'Denver, CO', starting_range_miles: 500 }
 
-const NO_STORED_ROUND_TRIPS = 'No stored round trips for this route: trips under 500 mi need no fuel stop, so there is nothing to compare. Use Run live to try one.'
+const NO_STORED_ROUND_TRIPS = 'No stored round trips for this route yet. Use Run live to try one.'
 
 const MIN_PANE_PCT = 28
 const MAX_PANE_PCT = 60

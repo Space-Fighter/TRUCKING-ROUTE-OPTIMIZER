@@ -70,12 +70,10 @@ class Command(BaseCommand):
         self.route_memo = {}
         self.candidate_memo = {}
         route_store, trips = {}, []
-        # Partial-fuel copies duplicate the same city pair; x1/x2/x4/x6
-        # scenarios are generated once from the full-tank source entries.
-        pairs = [
-            e for e in one_way
-            if e["distance_miles"] > 500 and e.get("starting_range_miles", 500) == 500
-        ]
+        # Every full-tank pair gets round trips, including short ones: a 300 mi
+        # route needs no stop one-way, but its round trips do, so they still
+        # compare the two solvers. Partial-fuel copies duplicate the same pair.
+        pairs = [e for e in one_way if e.get("starting_range_miles", 500) == 500]
         for pair in pairs:
             a, b = pair["start"], pair["finish"]
             for repeats in REPEATS:
