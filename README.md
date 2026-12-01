@@ -129,3 +129,16 @@ environments.
 For meaningful `elapsed_ms` comparisons between the optimal and baseline
 endpoints, measure with `DEV_REQUEST_CACHE_ENABLED=false`; otherwise the second
 request may reuse geocoding and routing responses cached by the first.
+
+## Precomputed benchmarks
+
+`python manage.py build_benchmark_routes` regenerates the 44 one-way cases in
+`data/benchmark_routes.json`. Stored route geometry is simplified at 0.05-mile
+tolerance; live API routes remain unchanged. For fuel costs, the solver's
+estimated value is exposed as `estimated_total_fuel_cost`, while plans with
+stops are repriced from the final OSRM route's purchased legs.
+
+`python manage.py build_benchmark_round_trips` writes
+`data/benchmark_round_trips.json`, carrying remaining fuel across one and
+three round trips and ten multi-city chains, then pricing the final fill to a
+full tank at the average corridor-station price near the destination.

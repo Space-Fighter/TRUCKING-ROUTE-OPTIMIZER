@@ -58,7 +58,8 @@ class Command(BaseCommand):
             "optimal": {"solve": fuel_graph.solve, "fuel_at_start": settings.DEFAULT_RANGE_MILES, "cost": 0.0, "legs": []},
             "baseline": {"solve": baseline_graph.solve, "fuel_at_start": settings.DEFAULT_RANGE_MILES, "cost": 0.0, "legs": []},
         }
-        entry = {"type": kind, "cities": cities, "legs": [], "feasible": True, "reason": None}
+        entry = {"type": kind, "cities": cities, "round_trips": (len(cities) - 1) // 2 if kind == "round_trip" else None,
+                 "legs": [], "feasible": True, "reason": None}
         final_candidates = []
         for start, finish in zip(cities, cities[1:]):
             try:
@@ -109,12 +110,16 @@ class Command(BaseCommand):
                 "baseline_return_full_cost": round(algorithms["baseline"].get("return_full_cost", 0.0), 2),
             }
             entry["percent_saved"] = round(_percent_saved(entry["optimal_total_cost"], entry["baseline_total_cost"]), 2)
+        elif entry["legs"]:
+            entry["optimal_total_cost"] = round(algorithms["optimal"]["cost"], 2)
+            entry["baseline_total_cost"] = round(algorithms["baseline"]["cost"], 2)
+            entry["total_costs"] = {"optimal": entry["optimal_total_cost"], "baseline": entry["baseline_total_cost"]}
         return entry
 
     def _summary(self, entries):
         groups = {
-            "1 round trip": [e for e in entries if e["type"] == "round_trip" and len(e["legs"]) == 2],
-            "3 round trips": [e for e in entries if e["type"] == "round_trip" and len(e["legs"]) == 6],
+            "1 round trip": [e for e in entries if e["type"] == "round_trip" and e.get("round_trips") == 1],
+            "3 round trips": [e for e in entries if e["type"] == "round_trip" and e.get("round_trips") == 3],
             "multi-city chains": [e for e in entries if e["type"] == "multi_city"],
         }
         for label, group in groups.items():
