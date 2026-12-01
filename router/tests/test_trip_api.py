@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.test import Client
+from router.services.trip_chaining import run_chained_trip
 
 
 def test_trip_endpoint_validates_city_count_and_starting_range():
@@ -42,3 +43,28 @@ def test_trip_endpoint_carries_fuel_refills_and_memoizes_repeated_osrm_legs(rout
     assert payload["osrm_call_count"] == 2
     assert route.call_count == 2
     assert payload["return_full_cost"] == 160
+
+
+def test_chain_service_preserves_zero_fuel_and_never_goes_negative():
+    seen_ranges = []
+
+    def route(points):
+        return {
+            "coordinates": [[points[0][1], points[0][0]], [points[-1][1], points[-1][0]]],
+            "distance_miles": 500.0, "leg_miles": [500.0],
+        }
+
+    def solver(candidates, distance, starting_range):
+        seen_ranges.append(starting_range)
+        return {
+            "feasible": True, "stops": [], "total_fuel_cost": 0.0,
+            "infeasible_reason": None, "num_stops": 0,
+            "avg_price_per_gallon": 0.0, "total_detour_miles": 0.0,
+        }
+
+    side, _ = run_chained_trip(
+        ["A", "B", "A"], {"A": (40.0, -90.0), "B": (41.0, -91.0)},
+        500.0, solver, route_fn=route, stations=[],
+    )
+    assert seen_ranges == [500.0, 0.0]
+    assert [leg["end_range_miles"] for leg in side["legs"]] == [0.0, 0.0]

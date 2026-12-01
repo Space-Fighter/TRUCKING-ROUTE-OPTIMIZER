@@ -27,6 +27,19 @@ def test_reprice_clamps_top_up_when_starting_range_exceeds_capacity():
     assert result["total_fuel_cost"] == 40.0
 
 
+def test_reprice_top_ups_first_stop_for_partial_start_only():
+    stops = [
+        {"price_per_gallon": 4.0, "distance_from_route_miles": 0.0},
+        {"price_per_gallon": 5.0, "distance_from_route_miles": 0.0},
+    ]
+    result = reprice_with_real_legs(stops, [100.0, 200.0, 60.0], 150.0)
+    assert stops[0]["gallons_purchased"] == 45.0
+    assert stops[0]["cost"] == 180.0
+    assert stops[1]["gallons_purchased"] == 20.0
+    assert stops[1]["cost"] == 100.0
+    assert result["total_fuel_cost"] == 280.0
+
+
 def test_real_leg_warning_identifies_over_range_stop_and_finish():
     warning = fuel_warning_for_legs([501.4, 400.0, 500.8], 500.0)
 

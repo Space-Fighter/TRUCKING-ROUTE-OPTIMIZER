@@ -33,6 +33,27 @@ def test_first_stop_pays_missing_starting_fuel(settings):
     assert full["total_fuel_cost"] == 160.0
 
 
+def test_partial_start_can_finish_without_stops():
+    plan = baseline_graph.solve([], 300, 350)
+    assert plan["feasible"] and plan["stops"] == []
+    assert plan["total_fuel_cost"] == 0
+
+
+def test_baseline_partial_fuel_trigger_and_negative_trigger(settings):
+    settings.FUEL_RESERVE_MILES = 0
+    later = baseline_graph.solve([
+        _candidate(50, 4.0, "before-trigger"),
+        _candidate(80, 4.0, "after-trigger"),
+        _candidate(480, 4.0, "bridge"),
+    ], 600, 200)
+    immediate = baseline_graph.solve([
+        _candidate(20, 4.0, "nearest"), _candidate(90, 4.0, "later"),
+        _candidate(490, 4.0, "bridge"),
+    ], 900, 100)
+    assert later["feasible"] and later["stops"][0]["name"] == "after-trigger"
+    assert immediate["feasible"] and immediate["stops"][0]["name"] == "nearest"
+
+
 def test_reports_when_starting_fuel_cannot_reach_a_station():
     plan = baseline_graph.solve([_candidate(10, 3.0, offset=8.4)], 900, 15)
 
