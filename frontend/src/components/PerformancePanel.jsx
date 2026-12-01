@@ -34,15 +34,6 @@ const TRIP_TYPES = [
   { id: 'multi_city', label: 'Multi-city (incl. top-up)' },
   { id: 'one_way_unfair', label: 'One-way without top-up (unfair)' },
 ]
-const CATEGORY_AVERAGES = [
-  { id: 'one_way', label: 'One-way incl. top-up (fair)' },
-  { id: 'round_trip_x1', label: 'Round trip ×1 incl. top-up' },
-  { id: 'round_trip_x2', label: 'Round trip ×2 incl. top-up' },
-  { id: 'round_trip_x3', label: 'Round trip ×3 incl. top-up' },
-  { id: 'round_trip_x4', label: 'Round trip ×4 incl. top-up' },
-  { id: 'multi_city', label: 'Multi-city incl. top-up' },
-  { id: 'one_way_unfair', label: 'One-way without top-up (unfair)' },
-]
 
 function bandFor(distance) {
   return BANDS.find((band) => distance >= band.min && distance < band.max) ?? BANDS[BANDS.length - 1]
@@ -153,11 +144,6 @@ export default function PerformancePanel() {
   const records = useMemo(() => selectedRecords(type, selectedRange, routes, trips), [type, selectedRange, routes, trips])
   const summaryType = type === 'one_way' ? 'one_way_with_top_up' : type === 'one_way_unfair' ? 'one_way' : type
   const selectedSummary = roundTripData?.summary?.[summaryKey(summaryType, selectedRange)]
-  const categoryAverages = CATEGORY_AVERAGES.map(({ id, label }) => {
-    const summaryId = id === 'one_way' ? 'one_way_with_top_up' : id === 'one_way_unfair' ? 'one_way' : id
-    const mean = roundTripData?.summary?.[summaryKey(summaryId, selectedRange)]?.mean_pct_saved
-    return { id, label, value: mean == null ? '—' : `${Number(mean).toFixed(1)}%` }
-  })
 
   const stats = useMemo(() => {
     const savedValues = records.map(pctSaved).filter((value) => value != null && Number.isFinite(value))
@@ -228,14 +214,8 @@ export default function PerformancePanel() {
         <FilterPills label="Trip type" items={TRIP_TYPES.filter((item) => item.id !== 'multi_city' || trips.some((trip) => trip.kind === 'multi_city')).map((item) => item.id)} value={type} onChange={setType} format={(id) => TRIP_TYPES.find((item) => item.id === id)?.label ?? id} />
       </div>
 
-      <section className="mb-5">
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Average % saved by trip category</h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-          {categoryAverages.map((item) => <MetricTile key={item.id} icon={<TrendingDown className="h-5 w-5" />} label={item.label} value={item.value} />)}
-        </div>
-      </section>
-
-      <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <MetricTile icon={<TrendingDown className="h-5 w-5" />} label={`${TRIP_TYPES.find((item) => item.id === type)?.label ?? type} · avg. % saved`} value={stats.avgPct == null ? '—' : `${Number(stats.avgPct).toFixed(1)}%`} />
         <MetricTile icon={<DollarSign className="h-5 w-5" />} label="Total $ saved" value={`$${Number(stats.totalSaved).toFixed(2)}`} />
         <MetricTile icon={<Hash className="h-5 w-5" />} label="Avg. stop-count diff" value={stats.avgStopDiff == null ? '—' : Number(stats.avgStopDiff).toFixed(1)} note="baseline − optimal" />
         <MetricTile icon={<AlertTriangle className="h-5 w-5" />} label="Infeasible (optimal / baseline)" value={`${stats.infeasibleOptimal} / ${stats.infeasibleBaseline}`} />
