@@ -18,7 +18,8 @@ def test_short_trip_needs_no_stops():
     assert plan["num_stops"] == 0
 
 
-def test_first_stop_pays_missing_starting_fuel():
+def test_first_stop_pays_missing_starting_fuel(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Trigger threshold is unchanged; the 20mi stop is reachable on 100mi of
     # starting range, and the 400mi stop bridges the remaining trip.
     candidates = [
@@ -32,7 +33,67 @@ def test_first_stop_pays_missing_starting_fuel():
     assert full["total_fuel_cost"] == 160.0
 
 
-def test_ignores_reachable_station_before_the_25pct_trigger():
+def test_partial_start_can_finish_without_stops():
+    plan = baseline_graph.solve([], 300, 350)
+    assert plan["feasible"] and plan["stops"] == []
+    assert plan["total_fuel_cost"] == 0
+
+
+def test_baseline_partial_fuel_trigger_and_negative_trigger(settings):
+    settings.FUEL_RESERVE_MILES = 0
+    later = baseline_graph.solve([
+        _candidate(50, 4.0, "before-trigger"),
+        _candidate(80, 4.0, "after-trigger"),
+        _candidate(480, 4.0, "bridge"),
+    ], 600, 200)
+    immediate = baseline_graph.solve([
+        _candidate(20, 4.0, "nearest"), _candidate(90, 4.0, "later"),
+        _candidate(490, 4.0, "bridge"),
+    ], 900, 100)
+    assert later["feasible"] and later["stops"][0]["name"] == "after-trigger"
+    assert immediate["feasible"] and immediate["stops"][0]["name"] == "nearest"
+
+
+def test_reports_when_starting_fuel_cannot_reach_a_station():
+    plan = baseline_graph.solve([_candidate(10, 3.0, offset=8.4)], 900, 15)
+
+    assert plan["feasible"] is False
+    assert plan["infeasible_reason"] == (
+        "starting fuel (15.0 mi) can't reach any station; nearest is 18.4 mi away incl. detour"
+    )
+
+
+def test_low_carryover_can_reach_a_nearby_station():
+    candidates = [
+        _candidate(0.6, 4.0, "near-start"),
+        _candidate(490, 4.0, "bridge"),
+    ]
+    plan = baseline_graph.solve(candidates, 900, 9.85)
+    assert plan["feasible"]
+    assert plan["stops"][0]["name"] == "near-start"
+
+
+def test_low_start_fuel_reports_a_station_beyond_starting_range():
+    plan = baseline_graph.solve([_candidate(0, 4.0, offset=6.0)], 900, 4.37)
+    assert not plan["feasible"]
+    assert "starting fuel (4.4 mi) can't reach any station" in plan["infeasible_reason"]
+    assert "nearest is 6.0 mi away" in plan["infeasible_reason"]
+
+
+def test_baseline_picks_station_projected_at_leg_start():
+    plan = baseline_graph.solve([_candidate(0.0, 4.0, "current-city")], 100, 38.3)
+    assert plan["feasible"]
+    assert [s["name"] for s in plan["stops"]] == ["current-city"]
+
+
+def test_reserve_reduces_reachable_hops_without_changing_trigger(settings):
+    settings.FUEL_RESERVE_MILES = 10
+    assert baseline_graph.solve([_candidate(495, 3.0)], 950, 500)["feasible"] is False
+    assert baseline_graph.solve([_candidate(490, 3.0)], 950, 500)["feasible"] is True
+
+
+def test_ignores_reachable_station_before_the_25pct_trigger(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Full 500mi tank -> trigger at 500 - 125 = 375mi. A station at 100mi is
     # reachable but the driver isn't looking for gas yet; one at 400mi is past
     # the trigger and should be taken instead.
@@ -45,7 +106,8 @@ def test_ignores_reachable_station_before_the_25pct_trigger():
     assert [s["name"] for s in plan["stops"]] == ["past-trigger"]
 
 
-def test_picks_nearest_hop_regardless_of_price():
+def test_picks_nearest_hop_regardless_of_price(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Both candidates are past the trigger (375mi). "near" has a much higher
     # price but a smaller detour-inclusive hop (400mi vs 408mi) -- the
     # baseline must pick it anyway, proving the decision is purely distance,
@@ -85,6 +147,7 @@ def test_infeasible_when_nothing_reachable_past_the_trigger():
     assert plan["feasible"] is False
     assert plan["stops"] == []
     assert "400.0" in plan["infeasible_reason"]
+    assert "before the 375.0mi trigger" in plan["infeasible_reason"]
 
 
 def test_metrics_weighted_average_and_detour_total():

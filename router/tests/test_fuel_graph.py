@@ -20,7 +20,20 @@ def test_short_trip_needs_no_stops():
     assert plan["total_detour_miles"] == 0.0
 
 
-def test_part_full_start_pays_missing_fuel_at_first_stop():
+def test_trip_shorter_than_partial_starting_fuel_needs_no_stops():
+    plan = fuel_graph.solve([], 300, 350)
+    assert plan["feasible"] and plan["stops"] == []
+    assert plan["total_fuel_cost"] == 0
+
+
+def test_trip_equal_to_starting_fuel_needs_no_stops(settings):
+    settings.FUEL_RESERVE_MILES = 0
+    plan = fuel_graph.solve([], 300, 300)
+    assert plan["feasible"] and plan["stops"] == []
+
+
+def test_part_full_start_pays_missing_fuel_at_first_stop(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Starting with only 100mi means the first stop must be reachable; the
     # solver can then choose the intermediate station to reach the finish.
     candidates = [
@@ -35,7 +48,70 @@ def test_part_full_start_pays_missing_fuel_at_first_stop():
     assert full["total_fuel_cost"] == 160.0
 
 
-def test_picks_cheaper_station_over_nearer_pricier_one():
+def test_reports_when_starting_fuel_cannot_reach_a_station():
+    plan = fuel_graph.solve([_candidate(10, 3.0, offset=8.4)], 900, 15)
+
+    assert plan["feasible"] is False
+    assert plan["infeasible_reason"] == (
+        "starting fuel (15.0 mi) can't reach any station; nearest is 18.4 mi away incl. detour"
+    )
+
+
+def test_starting_fuel_detour_counts_toward_reachability(settings):
+    settings.FUEL_RESERVE_MILES = 0
+    unreachable = fuel_graph.solve([_candidate(40, 4.0, offset=6)], 100, 45)
+    reachable = fuel_graph.solve([_candidate(40, 4.0, offset=5)], 100, 45)
+    assert not unreachable["feasible"]
+    assert reachable["feasible"]
+
+
+def test_minimum_starting_fuel_returns_clear_infeasible_result():
+    plan = fuel_graph.solve([_candidate(20, 4.0)], 900, 1)
+    assert not plan["feasible"]
+    assert "starting fuel (1.0 mi) can't reach any station" in plan["infeasible_reason"]
+
+
+def test_low_carryover_can_reach_nearby_station_with_bounded_reserve():
+    candidates = [
+        _candidate(0.6, 4.0, "near-start"),
+        _candidate(490, 4.0, "bridge"),
+    ]
+    plan = fuel_graph.solve(candidates, 900, 9.85)
+    assert plan["feasible"]
+    assert plan["stops"][0]["name"] == "near-start"
+
+
+def test_low_start_fuel_reports_nearest_station_gap_to_one_decimal():
+    plan = fuel_graph.solve([_candidate(0, 4.0, offset=6.0)], 900, 4.37)
+    assert not plan["feasible"]
+    assert "starting fuel (4.4 mi) can't reach any station" in plan["infeasible_reason"]
+    assert "nearest is 6.0 mi away" in plan["infeasible_reason"]
+
+
+def test_optimal_solver_accounts_for_top_up_when_selecting_first_station(settings):
+    settings.FUEL_RESERVE_MILES = 0
+    candidates = [
+        _candidate(10, 3.00, "A"), _candidate(90, 3.50, "B"),
+        _candidate(490, 3.00, "bridge"),
+    ]
+    plan = fuel_graph.solve(candidates, 900, 100)
+    assert plan["feasible"]
+    assert [s["name"] for s in plan["stops"]][0] == "A"
+    assert plan["stops"][0]["gallons_purchased"] == 41
+    assert plan["stops"][0]["cost"] == 123
+
+
+def test_reserve_reduces_reachable_hops(settings):
+    candidates = [_candidate(495, 3.0)]
+    settings.FUEL_RESERVE_MILES = 10
+    assert fuel_graph.solve(candidates, 950, 500)["feasible"] is False
+
+    candidates = [_candidate(490, 3.0)]
+    assert fuel_graph.solve(candidates, 950, 500)["feasible"] is True
+
+
+def test_picks_cheaper_station_over_nearer_pricier_one(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # 950mi trip, range 500. Two reachable stations around the 500mi cliff:
     # a nearby expensive one (480mi) and a cheaper one a bit further but still
     # reachable (495mi) with enough range left to finish (950-495=455<=500).
@@ -55,7 +131,8 @@ def test_picks_cheaper_station_over_nearer_pricier_one():
     assert plan["total_detour_miles"] == 0.0
 
 
-def test_single_stop_priced_on_full_leg_from_start_not_next_hop():
+def test_single_stop_priced_on_full_leg_from_start_not_next_hop(settings):
+    settings.FUEL_RESERVE_MILES = 0
     # Regression test: the gallons bought at a stop must reflect the distance
     # driven to REACH it (here, 400mi from start), not the distance to
     # whatever station comes after it. A stop 50mi further down the road must

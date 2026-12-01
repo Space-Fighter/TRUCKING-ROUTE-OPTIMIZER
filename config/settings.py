@@ -109,6 +109,7 @@ CORRIDOR_WIDTH_MILES = 8.0
 # Vehicle constants.
 DEFAULT_RANGE_MILES = 500.0
 MILES_PER_GALLON = 10.0
+FUEL_RESERVE_MILES = float(os.environ.get("FUEL_RESERVE_MILES", "10"))
 
 # CORS: the frontend is deployed as a separate static site on a different
 # origin, so it needs explicit cross-origin access to this API.

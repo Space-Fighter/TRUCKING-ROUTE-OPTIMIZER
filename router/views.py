@@ -7,8 +7,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from router.exceptions import UpstreamServiceError
-from router.serializers import RouteRequestSerializer
+from router.serializers import RouteRequestSerializer, TripRequestSerializer
 from router.services import baseline_graph, corridor, fuel_graph, geocoding, routing, station_store, stop_metrics
+from router.services.trip_chaining import run_chained_trip
 
 
 def _in_us_bbox(lat, lon):
@@ -90,11 +91,12 @@ def _run_pipeline(data, solve):
         return Response({"detail": str(exc)}, status=502)
 
     distance_miles = route["distance_miles"]
+    fuel_warning = None
     estimated_total_fuel_cost = None
     starting_range_miles = data["starting_range_miles"]
     osrm_call_count = 1
 
-    if distance_miles <= starting_range_miles:
+    if distance_miles <= stop_metrics.usable_start_range(starting_range_miles):
         plan = {"feasible": True, "stops": [], "total_fuel_cost": 0.0, "infeasible_reason": None,
                 **stop_metrics.EMPTY}
     else:
@@ -111,6 +113,9 @@ def _run_pipeline(data, solve):
         except UpstreamServiceError as exc:
             return Response({"detail": str(exc)}, status=502)
         final_route_coordinates = final_route["coordinates"]
+        fuel_warning = stop_metrics.fuel_warning_for_legs(
+            final_route["leg_miles"], starting_range_miles
+        )
         estimated_total_fuel_cost = plan["total_fuel_cost"]
         repriced = stop_metrics.reprice_with_real_legs(
             plan["stops"], final_route["leg_miles"], starting_range_miles
@@ -119,6 +124,8 @@ def _run_pipeline(data, solve):
         plan["total_detour_miles"] = final_route["distance_miles"] - distance_miles
         distance_miles = final_route["distance_miles"]
         osrm_call_count = 2
+    if plan["feasible"] and not plan["stops"]:
+        fuel_warning = stop_metrics.fuel_warning_for_legs(route["leg_miles"], starting_range_miles)
     if estimated_total_fuel_cost is None:
         estimated_total_fuel_cost = plan["total_fuel_cost"]
 
@@ -135,6 +142,7 @@ def _run_pipeline(data, solve):
         "estimated_total_fuel_cost": round(estimated_total_fuel_cost, 2),
         "feasible": plan["feasible"],
         "infeasible_reason": plan["infeasible_reason"],
+        "fuel_warning": fuel_warning,
         "num_stops": plan["num_stops"],
         "avg_price_per_gallon": round(plan["avg_price_per_gallon"], 4),
         "total_detour_miles": round(plan["total_detour_miles"], 2),
@@ -162,3 +170,42 @@ class BaselineRouteView(APIView):
         serializer = RouteRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return _run_pipeline(serializer.validated_data, baseline_graph.solve)
+
+
+class _TripView(APIView):
+    solver = staticmethod(fuel_graph.solve)
+
+    def post(self, request):
+        serializer = TripRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        cities = serializer.validated_data["cities"]
+        started = time.perf_counter()
+        coords = {}
+        try:
+            for city in dict.fromkeys(cities):
+                coords[city] = geocoding.geocode(city)
+                if not _in_us_bbox(*coords[city]):
+                    return Response({"detail": f"'{city}' is outside the continental USA"}, status=400)
+            side, distance = run_chained_trip(
+                cities, coords, serializer.validated_data["starting_range_miles"], self.solver
+            )
+        except UpstreamServiceError as exc:
+            return Response({"detail": str(exc)}, status=502)
+        routes = side.pop("_routes")
+        call_count = side.pop("_osrm_call_count")
+        side.pop("_range_left")
+        payload = {
+            **side, "cities": cities, "total_distance_miles": distance,
+            "routes": routes, "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+            "osrm_call_count": call_count,
+        }
+        return Response(payload)
+
+
+class TripView(_TripView):
+    """POST /api/trip/ — run a chained trip with the optimal solver."""
+
+
+class BaselineTripView(_TripView):
+    """POST /api/trip/baseline/ — run a chained trip with the baseline solver."""
+    solver = staticmethod(baseline_graph.solve)
